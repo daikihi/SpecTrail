@@ -491,7 +491,9 @@ impl AnnotationParser {
                 continue;
             }
 
-            if let Some((ch, count, _)) = parse_fence_marker(trimmed) {
+            if let Some((ch, count, rest)) = parse_fence_marker(trimmed)
+                && (ch != '`' || !rest.contains('`'))
+            {
                 active_fence = Some((ch, count));
                 continue;
             }
@@ -584,7 +586,7 @@ mod tests {
             "```rust\n",
             "/// [@st-inside-backticks] layer: abstract, type: Structure, name: InsideBackticks\n",
             "```\n",
-            "~~~\n",
+            "~~~rust `example`\n",
             "/// [@st-inside-tildes] layer: abstract, type: Structure, name: InsideTildes\n",
             "~~~\n",
             "/// [@st-after] layer: abstract, type: Structure, name: After\n"
@@ -594,6 +596,18 @@ mod tests {
         assert_eq!(ids, vec!["st-before", "st-after"]);
         assert_eq!(result.annotations[0].line, LineNumber::new(1));
         assert_eq!(result.annotations[1].line, LineNumber::new(8));
+        assert!(result.warnings.is_empty());
+    }
+
+    #[test]
+    fn test_backtick_in_info_string_does_not_open_backtick_fence() {
+        let content = concat!(
+            "```rust `example`\n",
+            "/// [@st-visible] layer: meta, type: Rule, name: Visible\n"
+        );
+        let result = AnnotationParser::parse(content, "docs/spec.md").unwrap();
+        let ids: Vec<&str> = result.annotations.iter().map(|a| a.id.as_str()).collect();
+        assert_eq!(ids, vec!["st-visible"]);
         assert!(result.warnings.is_empty());
     }
 
