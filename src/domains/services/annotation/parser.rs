@@ -465,37 +465,212 @@ fn parse_candidate_line(
     })
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RustLexState {
+    Normal,
+    String,
+    RawString(usize),
+    BlockComment(usize),
+}
+
+fn is_ident_continue(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_'
+}
+
+fn try_consume_raw_string_start(bytes: &[u8], idx: usize) -> Option<(usize, usize)> {
+    // Must not be part of a longer identifier such as `str`
+    if idx > 0 && is_ident_continue(bytes[idx - 1]) {
+        return None;
+    }
+
+    let r_pos = if bytes[idx] == b'r' {
+        idx
+    } else if (bytes[idx] == b'b' || bytes[idx] == b'c')
+        && idx + 1 < bytes.len()
+        && bytes[idx + 1] == b'r'
+    {
+        idx + 1
+    } else {
+        return None;
+    };
+
+    let mut cursor = r_pos + 1;
+    let mut hashes = 0;
+    while cursor < bytes.len() && bytes[cursor] == b'#' {
+        hashes += 1;
+        cursor += 1;
+    }
+
+    if cursor < bytes.len() && bytes[cursor] == b'"' {
+        Some((hashes, cursor + 1))
+    } else {
+        None
+    }
+}
+
+fn try_consume_char_literal(line: &str, idx: usize) -> Option<usize> {
+    let bytes = line.as_bytes();
+    if bytes[idx] != b'\'' {
+        return None;
+    }
+    let after_open = idx + 1;
+    if after_open >= bytes.len() {
+        return None;
+    }
+
+    if bytes[after_open] == b'\\' {
+        // Escaped char literal like '\'' , '\"', '\\', '\x7f', '\u{...}'
+        let mut cursor = after_open + 1;
+        if cursor >= bytes.len() {
+            return None;
+        }
+        // Skip the escaped character first (handles '\'' without stopping early)
+        cursor += 1;
+        while cursor < bytes.len() {
+            if bytes[cursor] == b'\'' {
+                return Some(cursor + 1);
+            }
+            if bytes[cursor] == b' ' || bytes[cursor] == b';' {
+                return None;
+            }
+            cursor += 1;
+        }
+        None
+    } else {
+        let ch = line[after_open..].chars().next()?;
+        if ch == '\'' {
+            return None;
+        }
+        let close_pos = after_open + ch.len_utf8();
+        if close_pos < bytes.len() && bytes[close_pos] == b'\'' {
+            Some(close_pos + 1)
+        } else {
+            None
+        }
+    }
+}
+
+fn advance_rust_lex_state(line: &str, mut state: RustLexState) -> RustLexState {
+    let bytes = line.as_bytes();
+    let mut i = 0;
+
+    while i < bytes.len() {
+        match state {
+            RustLexState::Normal => {
+                if bytes[i] == b'/' && i + 1 < bytes.len() {
+                    if bytes[i + 1] == b'/' {
+                        // Line comment runs to end of line
+                        return RustLexState::Normal;
+                    }
+                    if bytes[i + 1] == b'*' {
+                        state = RustLexState::BlockComment(1);
+                        i += 2;
+                        continue;
+                    }
+                }
+
+                if let Some((hashes, next_idx)) = try_consume_raw_string_start(bytes, i) {
+                    state = RustLexState::RawString(hashes);
+                    i = next_idx;
+                    continue;
+                }
+
+                if let Some(next_idx) = try_consume_char_literal(line, i) {
+                    i = next_idx;
+                    continue;
+                }
+
+                if bytes[i] == b'"' {
+                    state = RustLexState::String;
+                    i += 1;
+                    continue;
+                }
+
+                i += 1;
+            }
+            RustLexState::String => {
+                if bytes[i] == b'\\' {
+                    i = (i + 2).min(bytes.len());
+                } else if bytes[i] == b'"' {
+                    state = RustLexState::Normal;
+                    i += 1;
+                } else {
+                    i += 1;
+                }
+            }
+            RustLexState::RawString(hashes) => {
+                if bytes[i] == b'"'
+                    && i + 1 + hashes <= bytes.len()
+                    && bytes[i + 1..i + 1 + hashes].iter().all(|&b| b == b'#')
+                {
+                    state = RustLexState::Normal;
+                    i += 1 + hashes;
+                } else {
+                    i += 1;
+                }
+            }
+            RustLexState::BlockComment(depth) => {
+                if bytes[i] == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'*' {
+                    state = RustLexState::BlockComment(depth + 1);
+                    i += 2;
+                } else if bytes[i] == b'*' && i + 1 < bytes.len() && bytes[i + 1] == b'/' {
+                    state = if depth == 1 {
+                        RustLexState::Normal
+                    } else {
+                        RustLexState::BlockComment(depth - 1)
+                    };
+                    i += 2;
+                } else {
+                    i += 1;
+                }
+            }
+        }
+    }
+
+    state
+}
+
 impl AnnotationParser {
     /* Parses all annotations from the given content string.
      *
-     * Scans line-by-line, skips Markdown fenced code blocks and non-annotation lines
-     * (such as inline code examples or string literals), parses key-value fields in any order,
-     * and collects ParseWarnings for malformed annotation lines. */
+     * Scans line-by-line, skips Markdown fenced code blocks, Rust multiline string literals,
+     * and non-annotation lines (such as inline code examples or single-line string literals),
+     * parses key-value fields in any order, and collects ParseWarnings for malformed annotation lines. */
     pub fn parse(content: &str, source_file: &str) -> Result<ParseResult, ParseError> {
         let mut annotations = Vec::new();
         let mut warnings = Vec::new();
         let mut active_fence: Option<(char, usize)> = None;
+        let track_rust_literals = source_file.ends_with(".rs");
+        let mut rust_state = RustLexState::Normal;
 
         for (idx, raw_line) in content.lines().enumerate() {
             let line_text = raw_line.trim_end_matches('\r');
             let trimmed = line_text.trim_start();
 
-            if let Some((fence_char, fence_len)) = active_fence {
-                if let Some((ch, count, rest)) = parse_fence_marker(trimmed)
-                    && ch == fence_char
-                    && count >= fence_len
-                    && rest.trim().is_empty()
-                {
-                    active_fence = None;
+            if track_rust_literals {
+                let started_in_normal = rust_state == RustLexState::Normal;
+                rust_state = advance_rust_lex_state(line_text, rust_state);
+                if !started_in_normal {
+                    continue;
                 }
-                continue;
-            }
+            } else {
+                if let Some((fence_char, fence_len)) = active_fence {
+                    if let Some((ch, count, rest)) = parse_fence_marker(trimmed)
+                        && ch == fence_char
+                        && count >= fence_len
+                        && rest.trim().is_empty()
+                    {
+                        active_fence = None;
+                    }
+                    continue;
+                }
 
-            if let Some((ch, count, rest)) = parse_fence_marker(trimmed)
-                && (ch != '`' || !rest.contains('`'))
-            {
-                active_fence = Some((ch, count));
-                continue;
+                if let Some((ch, count, rest)) = parse_fence_marker(trimmed)
+                    && (ch != '`' || !rest.contains('`'))
+                {
+                    active_fence = Some((ch, count));
+                    continue;
+                }
             }
 
             let Some(candidate) = extract_annotation_candidate(line_text) else {
@@ -846,5 +1021,49 @@ mod tests {
         assert!(result.warnings.iter().any(|w| {
             w.line == LineNumber::new(3) && w.message.contains("Malformed field 'name'")
         }));
+    }
+
+    #[test]
+    fn test_does_not_treat_inline_triple_backtick_span_as_opening_fence() {
+        let content = concat!(
+            "```example```\n",
+            "/// [@st-after-inline-span] layer: abstract, type: Structure, name: AfterInlineSpan\n",
+            "```rust\n",
+            "/// [@st-inside-real-fence] layer: abstract, type: Structure, name: InsideFence\n",
+            "```\n",
+            "/// [@st-after-real-fence] layer: meta, type: Rule, name: AfterRealFence\n"
+        );
+        let result = AnnotationParser::parse(content, "docs/spec.md").unwrap();
+        assert!(result.warnings.is_empty(), "warnings: {:?}", result.warnings);
+        let ids: Vec<&str> = result.annotations.iter().map(|a| a.id.as_str()).collect();
+        assert_eq!(ids, vec!["st-after-inline-span", "st-after-real-fence"]);
+        assert_eq!(result.annotations[0].line, LineNumber::new(2));
+        assert_eq!(result.annotations[1].line, LineNumber::new(6));
+    }
+
+    #[test]
+    fn test_skips_multiline_rust_raw_and_regular_string_literals_and_block_comments() {
+        let content = concat!(
+            "/// [@st-before] layer: meta, type: Philosophy, name: Before\n",
+            "let raw_example = r#\"\n",
+            "/// [@st-in-raw] layer: abstract\n",
+            "/// [@st-in-raw-full] layer: abstract, type: Structure, name: InRaw\n",
+            "\"#;\n",
+            "let reg_example = \"\n",
+            "/// [@st-in-regular] layer: abstract\n",
+            "\";\n",
+            "let quote_char = '\"';\n",
+            "let str_var = \"ok\";\n",
+            "/*\n",
+            "/// [@st-in-block-comment] layer: abstract\n",
+            "*/\n",
+            "/// [@st-after] layer: abstract, type: Structure, name: After\n"
+        );
+        let result = AnnotationParser::parse(content, "src/example.rs").unwrap();
+        assert!(result.warnings.is_empty(), "warnings: {:?}", result.warnings);
+        let ids: Vec<&str> = result.annotations.iter().map(|a| a.id.as_str()).collect();
+        assert_eq!(ids, vec!["st-before", "st-after"]);
+        assert_eq!(result.annotations[0].line, LineNumber::new(1));
+        assert_eq!(result.annotations[1].line, LineNumber::new(14));
     }
 }
