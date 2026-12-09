@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SpecTrail — Rust CLI for Specification-to-Code Traceability</title>
+  <meta
+    name="description"
+    content="A specification is a map, and code is a road. SpecTrail is the compass that helps navigate this environment. A Rust CLI tool that links Markdown specifications and source code with lightweight annotations to visualize and verify drift."
+  >
+  <meta property="og:title" content="SpecTrail — Rust CLI for Specification-to-Code Traceability">
+  <meta property="og:description" content="A specification is a map, and code is a road. SpecTrail is the compass that helps navigate this environment. Link Markdown specs and code with a 4-layer annotation model.">
+  <meta property="og:type" content="website">
+  <link rel="alternate" hreflang="ja" href="./ja/">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./script.js" defer></script>
+</head>
+<body>
+  <a class="skip-link visually-hidden" href="#main-content">Skip to main content</a>
+  <div id="copy-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- ======================================================================
+       Header & Site Navigation
+       ====================================================================== -->
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="site-logo" href="#top">
+        <svg class="logo-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <circle cx="16" cy="16" r="13.5" fill="none" stroke="currentColor" stroke-width="2.2"/>
+          <polygon points="16,5 19.6,15.6 16,27 12.4,15.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+          <polygon points="16,6.5 18.8,15.6 16,16.8 13.2,15.6" fill="currentColor"/>
+          <circle cx="16" cy="16" r="1.8" fill="#ffffff"/>
+        </svg>
+        <span>SpecTrail</span>
+      </a>
+
+      <nav class="site-nav" aria-label="Primary">
+        <button
+          class="menu-button"
+          type="button"
+          popovertarget="site-menu"
+          popovertargetaction="toggle"
+          aria-controls="site-menu"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <span>Menu</span>
+        </button>
+
+        <ul id="site-menu" class="site-menu" popover="auto">
+          <li><a href="#background">Why It Matters</a></li>
+          <li><a href="#benefits">Benefits</a></li>
+          <li><a href="#how-it-works">4-Layer Model</a></li>
+          <li><a href="#commands">CLI Walkthrough</a></li>
+          <li><a href="#design">Design Story</a></li>
+          <li>
+            <a class="nav-lang-link" href="./ja/" lang="ja" hreflang="ja">
+              <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/>
+                <path d="M3.6 9h16.8M3.6 15h16.8M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18" fill="none" stroke="currentColor" stroke-width="1.8"/>
+              </svg>
+              <span>日本語</span>
+            </a>
+          </li>
+          <li>
+            <a
+              class="nav-repo-link"
+              href="https://github.com/daikihi/SpecTrail"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="currentColor" d="M12 2C6.48 2 2 6.58 2 12.26c0 4.54 2.87 8.39 6.84 9.75.5.09.68-.22.68-.49 0-.24-.01-.88-.01-1.72-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.36-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.31.1-2.73 0 0 .84-.28 2.75 1.05A9.3 9.3 0 0 1 12 6.84c.85 0 1.7.12 2.5.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.42.2 2.47.1 2.73.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.81-4.57 5.06.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.49A10.27 10.27 0 0 0 22 12.26C22 6.58 17.52 2 12 2z"/>
+              </svg>
+              <span>GitHub</span>
+            </a>
+          </li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- ====================================================================
+         1. Hero Section
+         ==================================================================== -->
+    <section class="hero">
+      <div class="container">
+        <span class="hero-eyebrow">
+          <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/>
+            <path d="M12 6v6l4 2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+          Rust CLI Tool / Specification-to-Code Traceability
+        </span>
+
+        <h1 id="main-content" class="hero-title" tabindex="-1">
+          A specification is a map, and code is a road.<br>
+          <span class="accent-word">SpecTrail</span> is the compass that helps navigate this environment.
+        </h1>
+
+        <p class="hero-lead">
+          <strong>SpecTrail</strong> is a lightweight <strong>Rust CLI tool</strong> that connects Markdown
+          specification documents and source code through <strong>annotations</strong> (structured marker
+          comments that both humans and tools can read). It helps you inspect how specs map to code and catch
+          mismatches automatically—making it practical for capstone projects, hackathons, thesis software, and
+          team repositories alike.
+        </p>
+
+        <div class="hero-actions">
+          <a
+            class="btn btn-primary"
+            href="https://github.com/daikihi/SpecTrail"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" d="M12 2C6.48 2 2 6.58 2 12.26c0 4.54 2.87 8.39 6.84 9.75.5.09.68-.22.68-.49 0-.24-.01-.88-.01-1.72-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.36-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.31.1-2.73 0 0 .84-.28 2.75 1.05A9.3 9.3 0 0 1 12 6.84c.85 0 1.7.12 2.5.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.42.2 2.47.1 2.73.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.81-4.57 5.06.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.49A10.27 10.27 0 0 0 22 12.26C22 6.58 17.52 2 12 2z"/>
+            </svg>
+            View on GitHub
+          </a>
+          <a class="btn btn-secondary" href="#background">Why SpecTrail?</a>
+          <a class="btn btn-ghost" href="#commands">Try the Commands</a>
+        </div>
+
+        <!-- Real-world SpecTrail self-annotation preview -->
+        <div class="hero-bridge" aria-label="Real link example between specification and source code">
+          <div class="hero-bridge-header">
+            <span class="hero-bridge-label">
+              Real example from the SpecTrail repository (<code>src/config/default.toml</code>)
+            </span>
+            <div class="hero-metrics">
+              <span class="metric-chip">document files: 13</span>
+              <span class="metric-chip">code files: 24</span>
+              <span class="metric-chip">traces: 46</span>
+              <span class="metric-chip is-ok">warnings: 0</span>
+            </div>
+          </div>
+
+          <div class="bridge-grid">
+            <div class="bridge-card">
+              <div class="bridge-card-bar">
+                <span>specify_manual/spec.md:109</span>
+                <span class="bridge-tag doc">Document</span>
+              </div>
+              <pre><code><span class="tok-comment">/// </span><span class="tok-id">[@st-manual-spec-cli-check-command]</span> <span class="tok-key">layer:</span> <span class="tok-val">spec-detail</span>,
+<span class="tok-comment">///   </span><span class="tok-key">type:</span> <span class="tok-val">Func</span>, <span class="tok-key">name:</span> <span class="tok-val">check-command</span>, <span class="tok-key">links:</span> <span class="tok-id">[@st-manual-spec-cli]</span>
+<span class="tok-heading">#### check-command</span>
+- Scans source code and verifies alignment with specs</code></pre>
+            </div>
+
+            <div class="bridge-connector" aria-hidden="true">
+              <span class="connector-pill">Trace: Implements</span>
+              <span>⇄</span>
+            </div>
+
+            <div class="bridge-card">
+              <div class="bridge-card-bar">
+                <span>src/bin/check/main.rs:1</span>
+                <span class="bridge-tag code">Code</span>
+              </div>
+              <pre><code><span class="tok-comment">/// </span><span class="tok-id">[@st-code-bin-check-main-file]</span> <span class="tok-key">layer:</span> <span class="tok-val">abstract</span>,
+<span class="tok-comment">///   </span><span class="tok-key">type:</span> <span class="tok-val">File</span>, <span class="tok-key">name:</span> <span class="tok-val">main.rs</span>,
+<span class="tok-comment">///   </span><span class="tok-key">links:</span> <span class="tok-id">[@st-manual-spec-cli-check-command]</span>
+<span class="tok-kw">mod</span> dto;</code></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         2. Background: Why is this needed now?
+         ==================================================================== -->
+    <section id="background" class="page-section">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker">01 / Background</span>
+          <h2 class="section-title">Why Does This Problem Matter Now?</h2>
+          <p class="section-intro">
+            In real software projects, written design docs and running source code quietly move apart over
+            time—a problem called <strong>Drift</strong>. Across university team courses, hackathons, thesis
+            codebases, and AI-assisted workflows, four recurring pain points tend to appear.
+          </p>
+        </div>
+
+        <div class="term-note">
+          <strong>Plain-English Note — What is Drift?</strong>
+          Drift happens when what your documentation says and what your code actually does stop matching
+          after rounds of quick fixes and feature tweaks. In other words, the map no longer matches the road.
+        </div>
+
+        <div class="card-grid-2">
+          <article class="info-card">
+            <span class="card-badge problem">01</span>
+            <h3>Specs are written once, then quietly go stale</h3>
+            <p>
+              Teams often start with clean design docs or READMEs, but once deadlines approach, everyone edits
+              the code directly and forgets to update the specification.
+            </p>
+            <p class="card-example">
+              Typical moment: Reviewing your design doc right before a thesis defense and realizing half the architecture diagrams are outdated.
+            </p>
+          </article>
+
+          <article class="info-card">
+            <span class="card-badge problem">02</span>
+            <h3>As features grow, nobody knows where a spec lives in code</h3>
+            <p>
+              When a project has only a handful of files, you can remember everything in your head. Once
+              modules and contributors multiply, finding which file implements a requirement turns into guesswork
+              and endless grepping.
+            </p>
+            <p class="card-example">
+              Typical moment: Joining a teammate's feature branch during a hackathon and spending an hour tracing which module enforces a rule.
+            </p>
+          </article>
+
+          <article class="info-card">
+            <span class="card-badge problem">03</span>
+            <h3>Refactors leave behind silent broken links</h3>
+            <p>
+              Your compiler catches broken imports and type errors inside code, but it will never warn you when
+              a comment still references a deleted requirement or when a documented requirement was never
+              implemented.
+            </p>
+            <p class="card-example">
+              Typical moment: Removing a legacy feature from the spec while stale references and dead helper code linger in the repo.
+            </p>
+          </article>
+
+          <article class="info-card">
+            <span class="card-badge problem">04</span>
+            <h3>AI and Spec-Driven workflows need continuous oversight</h3>
+            <p>
+              Tools like <code>spec-kit</code>—part of <strong>Spec-Driven Development</strong> (writing
+              structured specs first and generating code from them)—and AI coding assistants make drafting specs
+              and code fast. Yet once both humans and AI keep iterating, you still need an automated safeguard
+              that verifies the spec-to-code mapping stays intact.
+            </p>
+            <p class="card-example">
+              Typical moment: Asking an AI assistant to update a feature, only for part of the code and part of the Markdown spec to diverge.
+            </p>
+          </article>
+        </div>
+
+        <div class="context-banner">
+          <div>
+            <h3>Tools that author vs. tools that guard alignment</h3>
+            <p>
+              <code>spec-kit</code> and AI agents accelerate creating specifications and initial code.
+              SpecTrail complements them in the day-to-day maintenance loop by continuously checking that every
+              commit and Pull Request preserves the link between <strong>intent (docs)</strong> and
+              <strong>realization (code)</strong>.
+            </p>
+          </div>
+          <div class="workflow-pills" aria-label="Role of SpecTrail in a spec-driven workflow">
+            <span class="wf-step">1. Author Specs (spec-kit / Markdown)</span>
+            <span class="wf-arrow" aria-hidden="true">→</span>
+            <span class="wf-step">2. Build &amp; Iterate (Humans / AI)</span>
+            <span class="wf-arrow" aria-hidden="true">→</span>
+            <span class="wf-step is-spectrail">3. Visualize &amp; Verify (SpecTrail)</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         3. Benefits: What do you gain with SpecTrail?
+         ==================================================================== -->
+    <section id="benefits" class="page-section is-alt">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker">02 / Benefits</span>
+          <h2 class="section-title">What Do You Gain with SpecTrail?</h2>
+          <p class="section-intro">
+            SpecTrail brings practical <strong>Traceability</strong> directly into your Git repository—without
+            heavy external databases or proprietary web portals. Everything stays in plain Markdown files and
+            source comments.
+          </p>
+        </div>
+
+        <div class="term-note">
+          <strong>Plain-English Note — What is Traceability?</strong>
+          Traceability is the ability to follow the trail between "why something should exist" (a requirement
+          in your spec) and "where it actually runs" (a specific file and line in your code)—in either direction.
+        </div>
+
+        <div class="card-grid-2">
+          <article class="info-card">
+            <span class="card-badge benefit">01</span>
+            <h3>Stop getting lost between docs and code</h3>
+            <p>
+              By linking document and code annotations via IDs or <code>links</code>, SpecTrail resolves exact
+              bidirectional traces with file paths and line numbers. Even revisiting your own research project
+              months later feels navigable.
+            </p>
+          </article>
+
+          <article class="info-card">
+            <span class="card-badge benefit">02</span>
+            <h3>Inspect project status at a glance (<code>show</code>)</h3>
+            <p>
+              Run the <code>show</code> command to scan your repository and inspect annotations at four levels
+              of detail—<code>summary</code>, <code>list</code>, <code>group</code>, and <code>detail</code>—in
+              either human-readable text or structured JSON.
+            </p>
+          </article>
+
+          <article class="info-card">
+            <span class="card-badge benefit">03</span>
+            <h3>Catch drift automatically in PRs and CI (<code>check</code>)</h3>
+            <p>
+              The <code>check</code> command detects broken references, invalid fields, and optionally
+              unimplemented specs. Inside GitHub Actions (<code>GITHUB_ACTIONS=true</code>), it automatically
+              emits inline <code>::error</code> and <code>::warning</code> annotations on Pull Request diffs.
+            </p>
+          </article>
+
+          <article class="info-card">
+            <span class="card-badge benefit">04</span>
+            <h3>Organize design by abstraction level (4-layer model)</h3>
+            <p>
+              Separating high-level principles from concrete feature specs and implementation modules keeps
+              documentation clean and aligns naturally with team ownership or thesis chapters.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         4. How it Works: 4-Layer Model & Annotation Syntax
+         ==================================================================== -->
+    <section id="how-it-works" class="page-section">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker">03 / Architecture &amp; Syntax</span>
+          <h2 class="section-title">How It Works: The 4-Layer Model &amp; Annotation Syntax</h2>
+          <p class="section-intro">
+            SpecTrail keeps documentation (<code>DocumentAnnotation</code>) and source code
+            (<code>CodeAnnotation</code>) as two distinct spaces that share a common
+            <strong>4-layer annotation model</strong>, joined across spaces by resolved <code>Trace</code>
+            edges.
+          </p>
+        </div>
+
+        <div class="term-note">
+          <strong>Plain-English Note — What is an Annotation?</strong>
+          An annotation is a short metadata tag written inside a comment line (starting with <code>///</code>).
+          It never affects how your program compiles or executes, but SpecTrail's scanner parses it to build a
+          live map of your project.
+        </div>
+
+        <!-- 4-Layer Model SVG Diagram -->
+        <figure class="architecture-figure">
+          <div class="diagram-wrap">
+            <svg
+              class="layer-diagram-svg"
+              viewBox="0 0 880 430"
+              role="img"
+              aria-labelledby="layer-diagram-title layer-diagram-desc"
+            >
+              <title id="layer-diagram-title">SpecTrail 4-Layer Annotation Model and Document-to-Code Trace Diagram</title>
+              <desc id="layer-diagram-desc">
+                Diagram showing DocumentAnnotation on the left (Markdown specifications) and CodeAnnotation on the right (source code comments), each organized into Meta, Abstract, SpecDetail, and Implementation layers, connected in the center by TraceResolver (Implements, Refines, Verifies, Derives).
+              </desc>
+
+              <defs>
+                <marker id="arrow-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f766e"/>
+                </marker>
+                <marker id="arrow-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+                </marker>
+              </defs>
+
+              <!-- Domain column frames -->
+              <rect x="20" y="16" width="330" height="398" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+              <text x="185" y="42" text-anchor="middle" font-size="14" font-weight="800" fill="#0f172a">DocumentAnnotation (Intent)</text>
+              <text x="185" y="60" text-anchor="middle" font-size="11.5" fill="#475569">Markdown specs (specify_manual/ or specs/)</text>
+
+              <rect x="530" y="16" width="330" height="398" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+              <text x="695" y="42" text-anchor="middle" font-size="14" font-weight="800" fill="#0f172a">CodeAnnotation (Realization)</text>
+              <text x="695" y="60" text-anchor="middle" font-size="11.5" fill="#475569">/// comment markers in source code (src/)</text>
+
+              <!-- Center Trace Column -->
+              <rect x="372" y="128" width="136" height="224" rx="12" fill="#f0fdfa" stroke="#99f6e4" stroke-width="1.5" stroke-dasharray="5 4"/>
+              <text x="440" y="152" text-anchor="middle" font-size="12.5" font-weight="800" fill="#115e59">TraceResolver</text>
+              <text x="440" y="170" text-anchor="middle" font-size="10.5" fill="#0f766e">via links or matching IDs</text>
+              <text x="440" y="218" text-anchor="middle" font-size="11" font-weight="700" fill="#0f766e">Implements</text>
+              <text x="440" y="236" text-anchor="middle" font-size="10.5" fill="#334155">Refines / Verifies / Derives</text>
+              <text x="440" y="310" text-anchor="middle" font-size="10.5" fill="#475569">Supports 1-to-1,</text>
+              <text x="440" y="326" text-anchor="middle" font-size="10.5" fill="#475569">1-to-many &amp; many-to-many</text>
+
+              <!-- Row 1: Meta -->
+              <g data-diagram-layer="meta">
+                <rect x="40" y="78" width="290" height="68" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.8"/>
+                <text x="56" y="102" font-size="12" font-weight="800" fill="#6d28d9">1. Meta (layer: meta)</text>
+                <text x="56" y="120" font-size="11" fill="#334155">Design philosophy, guidelines &amp; rules</text>
+                <text x="56" y="136" font-size="10" fill="#64748b">e.g. Philosophy, Guideline, Convention, Rule</text>
+
+                <rect x="550" y="78" width="290" height="68" rx="10" fill="#f5f3ff" stroke="#c4b5fd" stroke-width="1.5" stroke-dasharray="4 3"/>
+                <text x="566" y="102" font-size="12" font-weight="700" fill="#6d28d9">Meta (typically doc-only)</text>
+                <text x="566" y="120" font-size="11" fill="#475569">Foundational policies live mainly in docs</text>
+                <text x="566" y="136" font-size="10" fill="#64748b">Excluded from --warn-unimplemented</text>
+              </g>
+
+              <!-- Row 2: Abstract -->
+              <g data-diagram-layer="abstract">
+                <rect x="40" y="162" width="290" height="68" rx="10" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.8"/>
+                <text x="56" y="186" font-size="12" font-weight="800" fill="#0369a1">2. Abstract (layer: abstract)</text>
+                <text x="56" y="204" font-size="11" fill="#334155">High-level features, pages &amp; components</text>
+                <text x="56" y="220" font-size="10" fill="#64748b">e.g. Application, Page, Structure, File</text>
+
+                <rect x="550" y="162" width="290" height="68" rx="10" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.8"/>
+                <text x="566" y="186" font-size="12" font-weight="800" fill="#0369a1">2. Abstract (code modules)</text>
+                <text x="566" y="204" font-size="11" fill="#334155">Files, core structs &amp; architectural units</text>
+                <text x="566" y="220" font-size="10" fill="#64748b">e.g. main.rs, CheckUseCase, AnnotationParser</text>
+              </g>
+
+              <!-- Row 3: SpecDetail -->
+              <g data-diagram-layer="spec-detail">
+                <rect x="40" y="246" width="290" height="68" rx="10" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.8"/>
+                <text x="56" y="270" font-size="12" font-weight="800" fill="#115e59">3. SpecDetail (layer: spec-detail)</text>
+                <text x="56" y="288" font-size="11" fill="#334155">Concrete behaviors, rules &amp; test specs</text>
+                <text x="56" y="304" font-size="10" fill="#64748b">e.g. Func, NonFunc, Test, Infra, Rule</text>
+
+                <rect x="550" y="246" width="290" height="68" rx="10" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.8"/>
+                <text x="566" y="270" font-size="12" font-weight="800" fill="#115e59">3. SpecDetail (specific behaviors)</text>
+                <text x="566" y="288" font-size="11" fill="#334155">Commands, validation rules &amp; workflows</text>
+                <text x="566" y="304" font-size="10" fill="#64748b">Links upward to Abstract &amp; down to Impl</text>
+              </g>
+
+              <!-- Row 4: Implementation -->
+              <g data-diagram-layer="implementation">
+                <rect x="40" y="330" width="290" height="68" rx="10" fill="#fffbeb" stroke="#b45309" stroke-width="1.8"/>
+                <text x="56" y="354" font-size="12" font-weight="800" fill="#92400e">4. Implementation (layer: implementation)</text>
+                <text x="56" y="372" font-size="11" fill="#334155">Technical design (DB schemas, repositories)</text>
+                <text x="56" y="388" font-size="10" fill="#64748b">Optional status &amp; artifact attributes</text>
+
+                <rect x="550" y="330" width="290" height="68" rx="10" fill="#fffbeb" stroke="#b45309" stroke-width="1.8"/>
+                <text x="566" y="354" font-size="12" font-weight="800" fill="#92400e">4. Implementation (concrete code)</text>
+                <text x="566" y="372" font-size="11" fill="#334155">DomainEntity / DaoRepository / Structure</text>
+                <text x="566" y="388" font-size="10" fill="#64748b">status: Planned | InProgress | Completed</text>
+              </g>
+
+              <!-- Vertical layer links & Cross-space Trace arrows -->
+              <g pointer-events="none">
+                <line x1="185" y1="146" x2="185" y2="160" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow-slate)"/>
+                <line x1="185" y1="230" x2="185" y2="244" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow-slate)"/>
+                <line x1="185" y1="314" x2="185" y2="328" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow-slate)"/>
+
+                <line x1="334" y1="196" x2="544" y2="196" stroke="#0f766e" stroke-width="2" marker-start="url(#arrow-teal)" marker-end="url(#arrow-teal)"/>
+                <line x1="334" y1="280" x2="544" y2="280" stroke="#0f766e" stroke-width="2" marker-start="url(#arrow-teal)" marker-end="url(#arrow-teal)"/>
+                <line x1="334" y1="364" x2="544" y2="364" stroke="#0f766e" stroke-width="2" marker-start="url(#arrow-teal)" marker-end="url(#arrow-teal)"/>
+                <path d="M 544 210 C 460 210, 420 268, 334 268" fill="none" stroke="#0f766e" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arrow-teal)"/>
+              </g>
+            </svg>
+          </div>
+          <figcaption>
+            Figure 1: The 4-layer metamodel defined in <code>specify_manual/meta.md</code> and how Trace edges connect Document and Code spaces (hover or click a layer in the diagram to highlight its card below).
+          </figcaption>
+        </figure>
+
+        <!-- 4 Layer Detail Cards -->
+        <div class="layer-cards">
+          <article class="layer-card" data-layer="meta">
+            <span class="layer-pill meta">layer: meta</span>
+            <h3>MetaAnnotation</h3>
+            <p>
+              Captures design philosophy, naming conventions, and project-wide guidelines. Rather than defining
+              features directly, it anchors the principles behind the specification.
+            </p>
+            <div class="layer-meta-info">
+              Common <code>type</code>: Philosophy / Guideline / Convention / Structure / Rule<br>
+              Valid links: <code>Meta</code>
+            </div>
+          </article>
+
+          <article class="layer-card" data-layer="abstract">
+            <span class="layer-pill abstract">layer: abstract</span>
+            <h3>AbstractAnnotation</h3>
+            <p>
+              Defines high-level conceptual units—why a component exists, which user flow it serves, and what
+              role it plays in the overall architecture.
+            </p>
+            <div class="layer-meta-info">
+              Common <code>type</code>: Page / Application / BackgroundComponent / Structure / File<br>
+              Valid links: <code>Meta</code> / <code>Abstract</code> / <code>SpecDetail</code>
+            </div>
+          </article>
+
+          <article class="layer-card" data-layer="spec-detail">
+            <span class="layer-pill spec-detail">layer: spec-detail</span>
+            <h3>SpecDetailAnnotation</h3>
+            <p>
+              Specifies concrete functional behaviors, non-functional constraints, validation rules, and test
+              cases derived from an Abstract concept.
+            </p>
+            <div class="layer-meta-info">
+              Common <code>type</code>: Func / NonFunc / Test / Infra / Convention / Rule<br>
+              Valid links: <code>Abstract</code> / <code>Implementation</code>
+            </div>
+          </article>
+
+          <article class="layer-card" data-layer="implementation">
+            <span class="layer-pill implementation">layer: implementation</span>
+            <h3>ImplementationAnnotation</h3>
+            <p>
+              Describes technical realization units such as domain entities, repositories, or data models, with
+              optional progress <code>status</code> and <code>artifact</code> path fields.
+            </p>
+            <div class="layer-meta-info">
+              Common <code>type</code>: DomainEntity / DaoRepository / DatabaseSchema / Structure<br>
+              Optional fields: <code>status</code> / <code>artifact</code>
+            </div>
+          </article>
+        </div>
+
+        <!-- Unified Annotation Syntax Anatomy -->
+        <div class="syntax-box">
+          <p class="syntax-box-title">Implemented Annotation Syntax (src/domains/services/annotation/parser.rs)</p>
+          <pre class="syntax-line"><code><span class="tok-comment">/// </span><span class="tok-id">[@&lt;id&gt;]</span> <span class="tok-key">layer:</span> <span class="tok-val">&lt;layer&gt;</span>, <span class="tok-key">type:</span> <span class="tok-val">&lt;type&gt;</span>, <span class="tok-key">name:</span> <span class="tok-val">&lt;name&gt;</span><span class="tok-dim">[, links: [@&lt;target-id&gt;, ...]][, status: &lt;status&gt;][, artifact: &lt;path&gt;]</span></code></pre>
+          <div class="syntax-legend">
+            <span><strong class="tok-id">[@id]</strong> Unique identifier</span>
+            <span><strong class="tok-key">layer:</strong> <code>meta</code> / <code>abstract</code> / <code>spec-detail</code> / <code>implementation</code></span>
+            <span><strong class="tok-key">links:</strong> Related target IDs (optional)</span>
+            <span><strong class="tok-key">status:</strong> <code>Planned</code> / <code>InProgress</code> / <code>Completed</code> (optional for Implementation)</span>
+          </div>
+        </div>
+
+        <!-- Side-by-side Document vs Code Concrete Examples -->
+        <div class="code-pair">
+          <div class="code-block">
+            <div class="code-block-header">
+              <span class="code-block-title">
+                <span class="bridge-tag doc">Document</span>
+                Markdown Spec (samples/rust/simple_sample/spec.md)
+              </span>
+            </div>
+            <pre><code><span class="tok-heading">### Requirement 2</span>
+
+<span class="tok-comment">/// </span><span class="tok-id">[@ss-simple-sample-requirement-2]</span> <span class="tok-key">layer:</span> <span class="tok-val">abstract</span>, <span class="tok-key">type:</span> <span class="tok-val">Philosophy</span>, <span class="tok-key">name:</span> <span class="tok-val">Requirement 2</span>
+
+- Reject empty or whitespace-only values
+
+<span class="tok-heading">### Domain</span>
+
+<span class="tok-comment">/// </span><span class="tok-id">[@ss-simple-sample-domain]</span> <span class="tok-key">layer:</span> <span class="tok-val">implementation</span>, <span class="tok-key">type:</span> <span class="tok-val">Structure</span>, <span class="tok-key">name:</span> <span class="tok-val">Domain</span>
+
+- `src/domain.rs` validates the input name</code></pre>
+          </div>
+
+          <div class="code-block">
+            <div class="code-block-header">
+              <span class="code-block-title">
+                <span class="bridge-tag code">Code</span>
+                Rust Source (samples/rust/simple_sample/src/domain.rs)
+              </span>
+            </div>
+            <pre><code><span class="tok-comment">/// </span><span class="tok-id">[@ss-simple-sample]</span> <span class="tok-key">layer:</span> <span class="tok-val">implementation</span>, <span class="tok-key">type:</span> <span class="tok-val">Structure</span>, <span class="tok-key">name:</span> <span class="tok-val">Simple Sample</span>
+<span class="tok-comment">/// </span><span class="tok-id">[@ss-simple-sample-domain]</span> <span class="tok-key">layer:</span> <span class="tok-val">implementation</span>, <span class="tok-key">type:</span> <span class="tok-val">Structure</span>, <span class="tok-key">name:</span> <span class="tok-val">Domain</span>
+<span class="tok-comment">/// </span><span class="tok-id">[@ss-simple-sample-requirement-2]</span> <span class="tok-key">layer:</span> <span class="tok-val">implementation</span>, <span class="tok-key">type:</span> <span class="tok-val">Structure</span>, <span class="tok-key">name:</span> <span class="tok-val">Requirement 2</span>
+
+<span class="tok-kw">pub fn</span> <span class="tok-fn">validate_name</span>(name: String) -&gt; Result&lt;String, String&gt; {
+    <span class="tok-kw">let</span> trimmed = name.trim().to_owned();
+    <span class="tok-kw">if</span> trimmed.is_empty() {
+        Err(String::from(<span class="tok-val">"name must not be empty"</span>))
+    } <span class="tok-kw">else</span> {
+        Ok(trimmed)
+    }
+}</code></pre>
+          </div>
+        </div>
+
+        <div class="config-callout">
+          <div>
+            <h4>Switch scan roots easily with TOML config files</h4>
+            <p>
+              The default <code>src/config/default.toml</code> scans <code>specify_manual/</code> (<code>.md</code>)
+              and <code>src/</code> (<code>.rs</code>). If your project keeps specifications in <code>specs/</code>
+              or uses another source directory, just adjust <code>head</code> and <code>extension</code>.
+              SpecTrail resolves traces both via explicit <code>links: [@spec-id]</code> and via matching IDs
+              between document and code.
+            </p>
+          </div>
+          <div class="code-block">
+            <div class="code-block-header">
+              <span class="code-block-title">src/config/default.toml</span>
+            </div>
+            <pre><code><span class="tok-key">[source]</span>
+head = <span class="tok-val">"src/"</span>
+extension = <span class="tok-val">".rs"</span>
+
+<span class="tok-key">[document]</span>
+head = <span class="tok-val">"specify_manual/"</span>
+extension = <span class="tok-val">".md"</span>
+
+<span class="tok-key">[annotation]</span>
+prefix = <span class="tok-val">"@st-"</span></code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         5. Command Experience: show & check
+         ==================================================================== -->
+    <section id="commands" class="page-section is-alt">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker">04 / CLI Walkthrough</span>
+          <h2 class="section-title">CLI Walkthrough: <code>show</code> &amp; <code>check</code></h2>
+          <p class="section-intro">
+            SpecTrail splits responsibilities cleanly into two commands: <code>show</code> for humans exploring
+            how specs and code relate, and <code>check</code> for automated verification locally or in CI
+            pipelines. Switch tabs below to inspect real outputs.
+          </p>
+        </div>
+
+        <div class="cli-note">
+          <strong>How to invoke the binaries:</strong>
+          In the current repository (<code>Cargo.toml</code>), <code>show</code> and <code>check</code> are
+          built as two Cargo binaries—run them via <code>cargo run --bin show -- ...</code> and
+          <code>cargo run --bin check -- ...</code> (referred to conceptually as <code>spectrail show</code>
+          and <code>spectrail check</code> in the design specs).
+        </div>
+
+        <!-- 5-1. show command -->
+        <div class="command-block">
+          <div class="command-heading">
+            <span class="cmd-tag">show</span>
+            <h3>List and inspect specification-to-code traces</h3>
+          </div>
+          <p class="command-desc">
+            Scans your configured documents and source files, then prints annotations and resolved traces.
+            Control detail level with <code>--view</code> (<code>summary</code> / <code>list</code> /
+            <code>group</code> / <code>detail</code>) and output format with <code>--format</code>
+            (<code>text</code> / <code>json</code>).
+          </p>
+
+          <div class="tabs" data-tabs>
+            <div class="tablist" role="tablist" aria-label="show command output examples">
+              <button type="button" role="tab" id="tab-show-summary" aria-selected="true" tabindex="0">
+                Summary (--view summary)
+              </button>
+              <button type="button" role="tab" id="tab-show-detail" aria-selected="false" tabindex="-1">
+                Detail &amp; Traces (--view detail)
+              </button>
+              <button type="button" role="tab" id="tab-show-group" aria-selected="false" tabindex="-1">
+                By Layer &amp; Type (--view group)
+              </button>
+            </div>
+
+            <div class="tab-panels">
+              <div role="tabpanel" aria-labelledby="tab-show-summary" tabindex="0">
+                <div class="tab-panel-inner">
+                  <p class="tab-panel-caption">
+                    Actual output from running <code>show</code> against SpecTrail itself
+                    (<code>src/config/default.toml</code>): file counts, annotation totals, resolved traces,
+                    and warnings at a glance.
+                  </p>
+                  <div class="code-block">
+                    <div class="code-block-header">
+                      <span class="code-block-title">Terminal — show --view summary</span>
+                      <button type="button" class="copy-btn" data-copy-target="cmd-show-summary">Copy command</button>
+                    </div>
+                    <pre><code id="cmd-show-summary" data-copy-text="cargo run --bin show -- --target all --view summary --format text --config src/config/default.toml"><span class="tok-prompt">$ </span>cargo run --bin show -- --target all --view summary --format text --config src/config/default.toml
+
+Show summary
+  code files: 24
+  code annotations: 86
+  document files: 13
+  document annotations: 80
+  traces: 46
+  warnings: <span class="tok-ok">0</span></code></pre>
+                  </div>
+                </div>
+              </div>
+
+              <div role="tabpanel" aria-labelledby="tab-show-detail" hidden="until-found">
+                <div class="tab-panel-inner">
+                  <p class="tab-panel-caption">
+                    Excerpt of <code>--view detail</code> on the bundled sample
+                    (<code>src/config/simple_sample.toml</code>). The <strong>Traces</strong> section prints
+                    the exact file path and line number on both ends of every <code>Implements</code> link.
+                  </p>
+                  <div class="code-block">
+                    <div class="code-block-header">
+                      <span class="code-block-title">Terminal — show --view detail (excerpt)</span>
+                      <button type="button" class="copy-btn" data-copy-target="cmd-show-detail">Copy command</button>
+                    </div>
+                    <pre><code id="cmd-show-detail" data-copy-text="cargo run --bin show -- --target all --view detail --format text --config src/config/simple_sample.toml"><span class="tok-prompt">$ </span>cargo run --bin show -- --target all --view detail --format text --config src/config/simple_sample.toml
+
+<span class="tok-heading">=== Document Annotations ===</span>
+File: samples/rust/simple_sample/spec.md
+  <span class="tok-id">[@ss-simple-sample-requirement-2]</span> line: 21, Layer: Abstract, Type: Some(Philosophy), Name: Requirement 2
+  <span class="tok-id">[@ss-simple-sample-domain]</span> line: 67, Layer: Implementation, Type: Some(Structure), Name: Domain, Artifact: samples/rust/simple_sample/spec.md, Status: None
+
+<span class="tok-heading">=== Code Annotations ===</span>
+File: samples/rust/simple_sample/src/domain.rs
+  <span class="tok-id">[@ss-simple-sample-domain]</span> line: 2, Layer: Implementation, Type: Some(Structure), Name: Domain, Artifact: samples/rust/simple_sample/src/domain.rs, Status: None
+  <span class="tok-id">[@ss-simple-sample-requirement-2]</span> line: 3, Layer: Implementation, Type: Some(Structure), Name: Requirement 2, Artifact: samples/rust/simple_sample/src/domain.rs, Status: None
+
+<span class="tok-heading">=== Traces ===</span>
+  <span class="tok-id">[@ss-simple-sample-domain]</span> (Implementation; code samples/rust/simple_sample/src/domain.rs:2) <span class="tok-ok">--Implements--&gt;</span> <span class="tok-id">[@ss-simple-sample-domain]</span> (Implementation; document samples/rust/simple_sample/spec.md:67)
+  <span class="tok-id">[@ss-simple-sample-requirement-2]</span> (Implementation; code samples/rust/simple_sample/src/domain.rs:3) <span class="tok-ok">--Implements--&gt;</span> <span class="tok-id">[@ss-simple-sample-requirement-2]</span> (Abstract; document samples/rust/simple_sample/spec.md:21)</code></pre>
+                  </div>
+                </div>
+              </div>
+
+              <div role="tabpanel" aria-labelledby="tab-show-group" hidden="until-found">
+                <div class="tab-panel-inner">
+                  <p class="tab-panel-caption">
+                    <code>--view group</code> clusters every discovered annotation into a tree organized by
+                    Layer and Type.
+                  </p>
+                  <div class="code-block">
+                    <div class="code-block-header">
+                      <span class="code-block-title">Terminal — show --view group (excerpt)</span>
+                      <button type="button" class="copy-btn" data-copy-target="cmd-show-group">Copy command</button>
+                    </div>
+                    <pre><code id="cmd-show-group" data-copy-text="cargo run --bin show -- --target all --view group --format text --config src/config/simple_sample.toml"><span class="tok-prompt">$ </span>cargo run --bin show -- --target all --view group --format text --config src/config/simple_sample.toml
+
+<span class="tok-heading">Layer: Abstract</span>
+  <span class="tok-key">Type: Philosophy</span>
+    - <span class="tok-id">@ss-simple-sample-requirements</span>: Requirements (samples/rust/simple_sample/spec.md)
+    - <span class="tok-id">@ss-simple-sample-requirement-1</span>: Requirement 1 (samples/rust/simple_sample/spec.md)
+    - <span class="tok-id">@ss-simple-sample-requirement-2</span>: Requirement 2 (samples/rust/simple_sample/spec.md)
+  <span class="tok-key">Type: Structure</span>
+    - <span class="tok-id">@ss-simple-sample-structure-main</span>: Main Structure (samples/rust/simple_sample/spec.md)
+    - <span class="tok-id">@ss-simple-sample-structure-main</span>: Main Structure (samples/rust/simple_sample/src/main.rs)</code></pre>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="table-scroll">
+            <table class="data-table">
+              <caption><code>show</code> command options (matches <code>src/bin/show/dto.rs</code>)</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Option</th>
+                  <th scope="col">Values</th>
+                  <th scope="col">Description</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>--target</code> (required)</td>
+                  <td><code>all</code> / <code>document</code> / <code>code</code></td>
+                  <td>Selects whether to show documents, code, or both</td>
+                </tr>
+                <tr>
+                  <td><code>--view</code></td>
+                  <td><code>summary</code> / <code>list</code> (default) / <code>group</code> / <code>detail</code></td>
+                  <td>Controls output granularity</td>
+                </tr>
+                <tr>
+                  <td><code>--format</code></td>
+                  <td><code>text</code> (default) / <code>json</code></td>
+                  <td>Human-readable CLI output or structured JSON for scripts</td>
+                </tr>
+                <tr>
+                  <td><code>--config</code></td>
+                  <td>TOML path (default: <code>src/config/default.toml</code>)</td>
+                  <td>Switches scan directories and extensions per project/sample</td>
+                </tr>
+                <tr>
+                  <td><code>--scope</code> (experimental)</td>
+                  <td>Target ID / scope string</td>
+                  <td>Reserved for focused search queries (<code>--mode search</code> is planned)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 5-2. check command -->
+        <div class="command-block">
+          <div class="command-heading">
+            <span class="cmd-tag">check</span>
+            <h3>Automatically detect broken links and unimplemented specs</h3>
+          </div>
+          <p class="command-desc">
+            <code>check</code> flags broken link targets (<code>broken_link</code>), unknown layers/types/statuses,
+            unsupported cross-layer links, and malformed syntax as <strong>Error</strong>s. Pass
+            <code>--warn-unimplemented</code> to also report documented spec items that have no trace to code
+            yet (<code>unimplemented_spec</code>, excluding the Meta layer) as <strong>Warning</strong>s.
+          </p>
+
+          <div class="tabs" data-tabs>
+            <div class="tablist" role="tablist" aria-label="check command output formats">
+              <button type="button" role="tab" id="tab-check-text" aria-selected="true" tabindex="0">
+                Local Terminal (--format text)
+              </button>
+              <button type="button" role="tab" id="tab-check-github" aria-selected="false" tabindex="-1">
+                GitHub Actions (--format github)
+              </button>
+              <button type="button" role="tab" id="tab-check-json" aria-selected="false" tabindex="-1">
+                Machine JSON (--format json)
+              </button>
+            </div>
+
+            <div class="tab-panels">
+              <div role="tabpanel" aria-labelledby="tab-check-text" tabindex="0">
+                <div class="tab-panel-inner">
+                  <p class="tab-panel-caption">
+                    Locally, <code>check</code> defaults to <code>text</code> output showing severity tags,
+                    file path, line number, issue message, and a final count summary.
+                  </p>
+                  <div class="code-block">
+                    <div class="code-block-header">
+                      <span class="code-block-title">Terminal — check --warn-unimplemented (example)</span>
+                      <button type="button" class="copy-btn" data-copy-target="cmd-check-text">Copy command</button>
+                    </div>
+                    <pre><code id="cmd-check-text" data-copy-text="cargo run --bin check -- --warn-unimplemented --config src/config/default.toml"><span class="tok-prompt">$ </span>cargo run --bin check -- --warn-unimplemented --config src/config/default.toml
+
+<span class="tok-err">[ERROR]</span> src/bin/check/main.rs:1 - Link target '@st-manual-spec-old-cmd' not found (referenced from @st-code-bin-check-main-file)
+<span class="tok-warn">[WARN] </span> specify_manual/command_design/show_annotattion/useage.md:5 - Unimplemented Spec: '@st-manual-usage-show-all' (Show All Annotations) is not referenced in code
+Found 1 error, 1 warning.</code></pre>
+                  </div>
+                </div>
+              </div>
+
+              <div role="tabpanel" aria-labelledby="tab-check-github" hidden="until-found">
+                <div class="tab-panel-inner">
+                  <p class="tab-panel-caption">
+                    With <code>--format github</code>—or automatically whenever <code>GITHUB_ACTIONS=true</code>—SpecTrail
+                    outputs GitHub Actions Workflow Commands (<code>::error</code> / <code>::warning</code>)
+                    with proper property and message escaping.
+                  </p>
+                  <div class="code-block">
+                    <div class="code-block-header">
+                      <span class="code-block-title">GitHub Actions Log — check --strict --warn-unimplemented --format github</span>
+                      <button type="button" class="copy-btn" data-copy-target="cmd-check-gh">Copy command</button>
+                    </div>
+                    <pre><code id="cmd-check-gh" data-copy-text="cargo run --bin check -- --strict --warn-unimplemented --format github"><span class="tok-prompt">$ </span>cargo run --bin check -- --strict --warn-unimplemented --format github
+
+<span class="tok-err">::error</span> file=src/bin/check/main.rs,line=1::Link target '@st-manual-spec-old-cmd' not found (referenced from @st-code-bin-check-main-file)
+<span class="tok-warn">::warning</span> file=specify_manual/command_design/show_annotattion/useage.md,line=5::Unimplemented Spec: '@st-manual-usage-show-all' (Show All Annotations) is not referenced in code</code></pre>
+                  </div>
+                </div>
+              </div>
+
+              <div role="tabpanel" aria-labelledby="tab-check-json" hidden="until-found">
+                <div class="tab-panel-inner">
+                  <p class="tab-panel-caption">
+                    <code>--format json</code> emits a structured <code>summary</code> and <code>issues</code>
+                    array for dashboards or custom CI bots (real output excerpt from
+                    <code>simple_sample.toml</code>).
+                  </p>
+                  <div class="code-block">
+                    <div class="code-block-header">
+                      <span class="code-block-title">JSON — check --warn-unimplemented --format json</span>
+                      <button type="button" class="copy-btn" data-copy-target="cmd-check-json">Copy command</button>
+                    </div>
+                    <pre><code id="cmd-check-json" data-copy-text="cargo run --bin check -- --warn-unimplemented --format json --config src/config/simple_sample.toml">{
+  <span class="tok-key">"summary"</span>: {
+    <span class="tok-key">"errors"</span>: 0,
+    <span class="tok-key">"warnings"</span>: 13
+  },
+  <span class="tok-key">"issues"</span>: [
+    {
+      <span class="tok-key">"severity"</span>: <span class="tok-val">"warning"</span>,
+      <span class="tok-key">"type"</span>: <span class="tok-val">"unimplemented_spec"</span>,
+      <span class="tok-key">"file"</span>: <span class="tok-val">"samples/rust/simple_sample/spec.md"</span>,
+      <span class="tok-key">"line"</span>: 11,
+      <span class="tok-key">"spec_id"</span>: <span class="tok-val">"ss-simple-sample-requirements"</span>,
+      <span class="tok-key">"message"</span>: <span class="tok-val">"Unimplemented Spec: '@ss-simple-sample-requirements' (Requirements) is not referenced in code"</span>
+    }
+  ]
+}</code></pre>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Default vs --strict comparison -->
+          <div class="mode-compare">
+            <article class="mode-card">
+              <div class="mode-card-top">
+                <h4>Default Mode (soft feedback)</h4>
+                <span class="exit-pill soft">exit 0 even on errors</span>
+              </div>
+              <p>
+                Reports every detected drift issue in logs or Pull Request annotations while still exiting with
+                code <code>0</code>.
+              </p>
+              <ul>
+                <li>Great for early prototypes, hackathons, or gradual onboarding while specs are still evolving</li>
+                <li>Builds visibility into drift without blocking teammates' builds</li>
+              </ul>
+            </article>
+
+            <article class="mode-card">
+              <div class="mode-card-top">
+                <h4>Strict Mode (<code>--strict</code>)</h4>
+                <span class="exit-pill strict">exit 1 on any error</span>
+              </div>
+              <p>
+                Exits with status code <code>1</code> whenever one or more Error-level issues are found,
+                turning SpecTrail into an automated CI guardrail.
+              </p>
+              <ul>
+                <li>Ideal for protecting <code>main</code> in team repositories or pre-submission checks</li>
+                <li>Warnings from <code>--warn-unimplemented</code> never fail the build</li>
+              </ul>
+            </article>
+          </div>
+
+          <div class="table-scroll">
+            <table class="data-table">
+              <caption><code>check</code> exit code behavior (matches <code>src/bin/check/main.rs</code>)</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Check Result</th>
+                  <th scope="col">Without <code>--strict</code></th>
+                  <th scope="col">With <code>--strict</code></th>
+                  <th scope="col">Notes</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>No Errors (including Warnings only)</td>
+                  <td><code>0</code></td>
+                  <td><code>0</code></td>
+                  <td>Unimplemented specs are allowed during work-in-progress PRs</td>
+                </tr>
+                <tr>
+                  <td>1+ Errors (broken links, invalid layer, etc.)</td>
+                  <td><code>0</code></td>
+                  <td><code>1</code></td>
+                  <td>Blocks merge in CI only when <code>--strict</code> is enabled</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- GitHub Actions PR Files changed inline annotation mockup -->
+          <div class="pr-mock" aria-label="Mockup of GitHub Actions inline annotations on a Pull Request diff">
+            <div class="pr-mock-topbar">
+              <span class="pr-mock-title">
+                <span class="pr-pill">Files changed</span>
+                GitHub PR Inline Annotation Preview (<code>::error</code> / <code>::warning</code>)
+              </span>
+              <span class="pr-mock-note">Auto-enabled when GITHUB_ACTIONS=true</span>
+            </div>
+
+            <div class="pr-file">
+              <div class="pr-file-header">
+                <span>src/bin/check/main.rs</span>
+                <span>Line 1</span>
+              </div>
+              <div class="pr-diff">
+                <div class="pr-line is-added">
+                  <span class="pr-ln">1</span>
+                  <span class="pr-code">+ /// [@st-code-bin-check-main-file] layer: abstract, type: File, name: main.rs, links: [@st-manual-spec-old-cmd]</span>
+                </div>
+                <div class="pr-line">
+                  <span class="pr-ln">2</span>
+                  <span class="pr-code">  mod dto;</span>
+                </div>
+              </div>
+              <div class="pr-annotation is-error">
+                <div class="pr-annotation-head">
+                  <span>Check failure on line 1 in src/bin/check/main.rs</span>
+                  <span>— SpecTrail Check (::error)</span>
+                </div>
+                <div class="pr-annotation-body">
+                  <code>Link target '@st-manual-spec-old-cmd' not found (referenced from @st-code-bin-check-main-file)</code>
+                  <br>
+                  Because the referenced spec ID does not exist, GitHub highlights the exact line directly in code review.
+                </div>
+              </div>
+            </div>
+
+            <div class="pr-file">
+              <div class="pr-file-header">
+                <span>specify_manual/command_design/show_annotattion/useage.md</span>
+                <span>Line 5</span>
+              </div>
+              <div class="pr-diff">
+                <div class="pr-line">
+                  <span class="pr-ln">4</span>
+                  <span class="pr-code">  ### Show All Annotations</span>
+                </div>
+                <div class="pr-line is-added">
+                  <span class="pr-ln">5</span>
+                  <span class="pr-code">+ /// [@st-manual-usage-show-all] layer: spec-detail, type: Func, name: Show All Annotations</span>
+                </div>
+              </div>
+              <div class="pr-annotation is-warning">
+                <div class="pr-annotation-head">
+                  <span>Check warning on line 5 in specify_manual/command_design/show_annotattion/useage.md</span>
+                  <span>— SpecTrail Check (::warning)</span>
+                </div>
+                <div class="pr-annotation-body">
+                  <code>Unimplemented Spec: '@st-manual-usage-show-all' (Show All Annotations) is not referenced in code</code>
+                  <br>
+                  With <code>--warn-unimplemented</code> enabled, spec items with no matching code trace surface as yellow warnings.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         6. Design Craft & Development Story
+         ==================================================================== -->
+    <section id="design" class="page-section">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker">05 / Design &amp; Craft</span>
+          <h2 class="section-title">Design Choices &amp; Development Story</h2>
+          <p class="section-intro">
+            Because SpecTrail is built to keep specifications and code in sync, the project practices what it
+            preaches on its own repository. Exploring the codebase reveals several thoughtful software
+            engineering decisions.
+          </p>
+        </div>
+
+        <div class="term-note">
+          <strong>Plain-English Note — What is Dogfooding?</strong>
+          Dogfooding means using the tool you are building in your own daily workflow. It exposes awkward edge
+          cases and ergonomic friction far sooner than synthetic test cases alone.
+        </div>
+
+        <!-- Dogfooding Highlight Panel -->
+        <div class="dogfood-panel">
+          <h3>Self-Annotation: Tracking SpecTrail with SpecTrail</h3>
+          <p>
+            Both SpecTrail's own canonical documentation (<code>specify_manual/</code>) and its Rust source
+            code (<code>src/</code>) carry live SpecTrail annotations. Better yet, the unit test
+            <code>test_execute_succeeds_with_default_config</code> inside
+            <code>src/use_case/check/check_use_case.rs</code> runs <code>CheckUseCase</code> directly against
+            the repository itself and asserts <strong>0 errors and 0 warnings</strong> on every test run.
+          </p>
+
+          <div class="dogfood-grid" aria-label="Verified show --view summary metrics on SpecTrail itself">
+            <div class="stat-tile">
+              <span class="stat-value">13</span>
+              <span class="stat-label">Document Files</span>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-value">80</span>
+              <span class="stat-label">Document Annotations</span>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-value">24</span>
+              <span class="stat-label">Code Files</span>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-value">86</span>
+              <span class="stat-label">Code Annotations</span>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-value">46</span>
+              <span class="stat-label">Resolved Traces</span>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-value is-zero">0</span>
+              <span class="stat-label">Check Errors</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-grid-2">
+          <article class="info-card">
+            <span class="card-badge design">A</span>
+            <h3>Keeping "intent" and "realization" ontologically separate</h3>
+            <p>
+              In <code>specify_manual/meta.md</code>, SpecTrail deliberately models Document space and Code
+              space as two parallel domains inside a <code>SpecTrailUnit</code> rather than collapsing them
+              into one. That allows realistic 1-to-many, many-to-many, and partial mappings as code evolves.
+            </p>
+          </article>
+
+          <article class="info-card">
+            <span class="card-badge design">B</span>
+            <h3>Lean Rust CLI with clean layered architecture</h3>
+            <p>
+              Built in Rust (Edition 2024) with a minimal dependency footprint—only <code>serde</code>,
+              <code>serde_json</code>, <code>toml</code>, <code>regex</code>, <code>log</code>, and
+              <code>env_logger</code>. The codebase cleanly separates <code>src/bin/</code> (CLI &amp;
+              rendering), <code>src/use_case/</code> (application workflows), and <code>src/domains/</code>
+              (models, parser, resolver, trace resolver).
+            </p>
+          </article>
+
+          <article class="info-card">
+            <span class="card-badge design">C</span>
+            <h3>Clear separation between <code>show</code> and <code>check</code></h3>
+            <p>
+              Treating inspection (<code>show</code>) and automated verification (<code>check</code>) as
+              separate binaries keeps each interface focused—so <code>check</code> can stay tailored for exit
+              codes, JSON pipelines, and GitHub Actions escaping without cluttering exploration views.
+            </p>
+          </article>
+
+          <article class="info-card">
+            <span class="card-badge design">D</span>
+            <h3>Fixture ignore rules for real-world test suites</h3>
+            <p>
+              Sample annotation strings inside unit tests can easily trigger false broken-link errors.
+              SpecTrail excludes IDs starting with <code>_fixture_</code> by default and lets projects add
+              custom prefixes via <code>[scanner].ignored_prefixes</code> in TOML config.
+            </p>
+          </article>
+        </div>
+
+        <!-- Quick Start Box -->
+        <div class="quickstart-box">
+          <h3>Try SpecTrail Locally</h3>
+          <p>
+            If you have Rust (<code>cargo</code>) installed, clone the repository and inspect either SpecTrail
+            itself or the minimal bundled sample in <code>samples/rust/simple_sample/</code> right away.
+          </p>
+          <div class="code-block">
+            <div class="code-block-header">
+              <span class="code-block-title">Quick Start — Clone &amp; Run</span>
+              <button type="button" class="copy-btn" data-copy-target="cmd-quickstart">Copy commands</button>
+            </div>
+            <pre><code id="cmd-quickstart" data-copy-text="git clone https://github.com/daikihi/SpecTrail.git
+cd SpecTrail
+cargo run --bin show -- --target all --view summary --config src/config/default.toml
+cargo run --bin show -- --target all --view detail --config src/config/simple_sample.toml
+cargo run --bin check -- --strict --config src/config/default.toml"><span class="tok-comment"># 1. Clone the repository</span>
+<span class="tok-prompt">$ </span>git clone https://github.com/daikihi/SpecTrail.git
+<span class="tok-prompt">$ </span>cd SpecTrail
+
+<span class="tok-comment"># 2. Inspect SpecTrail's own self-annotation summary</span>
+<span class="tok-prompt">$ </span>cargo run --bin show -- --target all --view summary --config src/config/default.toml
+
+<span class="tok-comment"># 3. Inspect full spec-to-code traces on the bundled sample</span>
+<span class="tok-prompt">$ </span>cargo run --bin show -- --target all --view detail --config src/config/simple_sample.toml
+
+<span class="tok-comment"># 4. Run strict integrity verification</span>
+<span class="tok-prompt">$ </span>cargo run --bin check -- --strict --config src/config/default.toml</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ======================================================================
+       Footer
+       ====================================================================== -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>SpecTrail</strong> — Rust CLI for Specification-to-Code Traceability
+      </div>
+      <ul class="footer-links">
+        <li>
+          <a href="./ja/" lang="ja" hreflang="ja">日本語</a>
+        </li>
+        <li>
+          <a href="https://github.com/daikihi/SpecTrail" target="_blank" rel="noopener noreferrer">
+            GitHub Repository
+          </a>
+        </li>
+        <li>
+          <a href="https://github.com/daikihi/SpecTrail/blob/main/README.md" target="_blank" rel="noopener noreferrer">
+            README.md
+          </a>
+        </li>
+        <li>
+          <a href="https://github.com/daikihi/SpecTrail/blob/main/specify_manual/meta.md" target="_blank" rel="noopener noreferrer">
+            Metamodel (meta.md)
+          </a>
+        </li>
+        <li>
+          <a href="https://github.com/daikihi/SpecTrail/tree/main/samples/rust/simple_sample" target="_blank" rel="noopener noreferrer">
+            Simple Sample
+          </a>
+        </li>
+      </ul>
+    </div>
+  </footer>
+</body>
+</html>
