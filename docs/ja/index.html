@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SpecTrail — 仕様書とコードをつなぐ Rust 製トレーサビリティ CLI</title>
+  <meta
+    name="description"
+    content="仕様書は地図、コードは道路。SpecTrailはその中を航海するためのコンパス。仕様ドキュメント（Markdown）とソースコードをアノテーションで結び、仕様と実装のズレ（乖離）を可視化・検証する Rust 製 CLI ツールの解説ページです。"
+  >
+  <meta property="og:title" content="SpecTrail — 仕様書とコードをつなぐ Rust 製 CLI ツール">
+  <meta property="og:description" content="仕様書は地図、コードは道路。SpecTrailはその中を航海するためのコンパス。4層アノテーションモデルで仕様と実装のズレを可視化・自動検証します。">
+  <meta property="og:type" content="website">
+  <link rel="alternate" hreflang="en" href="../">
+  <link rel="stylesheet" href="../styles.css">
+  <script src="../script.js" defer></script>
+</head>
+<body>
+  <a class="skip-link visually-hidden" href="#main-content">本文へスキップ</a>
+  <div id="copy-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- ======================================================================
+       Header & Site Navigation
+       ====================================================================== -->
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="site-logo" href="#top">
+        <svg class="logo-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <circle cx="16" cy="16" r="13.5" fill="none" stroke="currentColor" stroke-width="2.2"/>
+          <polygon points="16,5 19.6,15.6 16,27 12.4,15.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+          <polygon points="16,6.5 18.8,15.6 16,16.8 13.2,15.6" fill="currentColor"/>
+          <circle cx="16" cy="16" r="1.8" fill="#ffffff"/>
+        </svg>
+        <span>SpecTrail</span>
+      </a>
+
+      <nav class="site-nav" aria-label="ページ内メニュー">
+        <button
+          class="menu-button"
+          type="button"
+          popovertarget="site-menu"
+          popovertargetaction="toggle"
+          aria-controls="site-menu"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <span>メニュー</span>
+        </button>
+
+        <ul id="site-menu" class="site-menu" popover="auto">
+          <li><a href="#background">背景</a></li>
+          <li><a href="#benefits">メリット</a></li>
+          <li><a href="#how-it-works">仕組み・4層モデル</a></li>
+          <li><a href="#commands">コマンド体験</a></li>
+          <li><a href="#design">設計のこだわり</a></li>
+          <li>
+            <a class="nav-lang-link" href="../" lang="en" hreflang="en">
+              <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/>
+                <path d="M3.6 9h16.8M3.6 15h16.8M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18" fill="none" stroke="currentColor" stroke-width="1.8"/>
+              </svg>
+              <span>English</span>
+            </a>
+          </li>
+          <li>
+            <a
+              class="nav-repo-link"
+              href="https://github.com/daikihi/SpecTrail"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="currentColor" d="M12 2C6.48 2 2 6.58 2 12.26c0 4.54 2.87 8.39 6.84 9.75.5.09.68-.22.68-.49 0-.24-.01-.88-.01-1.72-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.36-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.31.1-2.73 0 0 .84-.28 2.75 1.05A9.3 9.3 0 0 1 12 6.84c.85 0 1.7.12 2.5.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.42.2 2.47.1 2.73.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.81-4.57 5.06.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.49A10.27 10.27 0 0 0 22 12.26C22 6.58 17.52 2 12 2z"/>
+              </svg>
+              <span>GitHub</span>
+            </a>
+          </li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- ====================================================================
+         1. Hero Section
+         ==================================================================== -->
+    <section class="hero">
+      <div class="container">
+        <span class="hero-eyebrow">
+          <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/>
+            <path d="M12 6v6l4 2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+          Rust製 CLI ツール / Specification-to-Code Traceability
+        </span>
+
+        <h1 id="main-content" class="hero-title" tabindex="-1">
+          仕様書は地図、コードは道路。<br>
+          <span class="accent-word">SpecTrail</span>はその中を航海するためのコンパス。
+        </h1>
+
+        <p class="hero-lead">
+          <strong>SpecTrail</strong> は、Markdown で書いた仕様ドキュメントとソースコードを
+          「<strong>アノテーション</strong>（機械でも読み取れる目印コメント）」で結びつけ、
+          仕様と実装のズレを一覧表示したり、CI で自動チェックしたりできる <strong>Rust 製 CLI ツール</strong>です。
+          卒業研究やハッカソン、チーム開発で「仕様書とコードがだんだん合わなくなっていく」悩みに、シンプルな仕組みで向き合います。
+        </p>
+
+        <div class="hero-actions">
+          <a
+            class="btn btn-primary"
+            href="https://github.com/daikihi/SpecTrail"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" d="M12 2C6.48 2 2 6.58 2 12.26c0 4.54 2.87 8.39 6.84 9.75.5.09.68-.22.68-.49 0-.24-.01-.88-.01-1.72-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.36-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.31.1-2.73 0 0 .84-.28 2.75 1.05A9.3 9.3 0 0 1 12 6.84c.85 0 1.7.12 2.5.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.42.2 2.47.1 2.73.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.81-4.57 5.06.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.49A10.27 10.27 0 0 0 22 12.26C22 6.58 17.52 2 12 2z"/>
+            </svg>
+            GitHub リポジトリを見る
+          </a>
+          <a class="btn btn-secondary" href="#background">背景を知る</a>
+          <a class="btn btn-ghost" href="#commands">使い方を見る</a>
+        </div>
+
+        <!-- Real-world SpecTrail self-annotation preview -->
+        <div class="hero-bridge" aria-label="仕様書とソースコードの対応付けイメージ">
+          <div class="hero-bridge-header">
+            <span class="hero-bridge-label">
+              SpecTrail リポジトリ自身での実例（<code>src/config/default.toml</code>）
+            </span>
+            <div class="hero-metrics">
+              <span class="metric-chip">document files: 13</span>
+              <span class="metric-chip">code files: 24</span>
+              <span class="metric-chip">traces: 46</span>
+              <span class="metric-chip is-ok">warnings: 0</span>
+            </div>
+          </div>
+
+          <div class="bridge-grid">
+            <div class="bridge-card">
+              <div class="bridge-card-bar">
+                <span>specify_manual/spec.md:109</span>
+                <span class="bridge-tag doc">Document</span>
+              </div>
+              <pre><code><span class="tok-comment">/// </span><span class="tok-id">[@st-manual-spec-cli-check-command]</span> <span class="tok-key">layer:</span> <span class="tok-val">spec-detail</span>,
+<span class="tok-comment">///   </span><span class="tok-key">type:</span> <span class="tok-val">Func</span>, <span class="tok-key">name:</span> <span class="tok-val">check-command</span>, <span class="tok-key">links:</span> <span class="tok-id">[@st-manual-spec-cli]</span>
+<span class="tok-heading">#### check-command</span>
+- 概要: ソースコードをスキャンして、仕様とコードの対応をチェック</code></pre>
+            </div>
+
+            <div class="bridge-connector" aria-hidden="true">
+              <span class="connector-pill">Trace: Implements</span>
+              <span>⇄</span>
+            </div>
+
+            <div class="bridge-card">
+              <div class="bridge-card-bar">
+                <span>src/bin/check/main.rs:1</span>
+                <span class="bridge-tag code">Code</span>
+              </div>
+              <pre><code><span class="tok-comment">/// </span><span class="tok-id">[@st-code-bin-check-main-file]</span> <span class="tok-key">layer:</span> <span class="tok-val">abstract</span>,
+<span class="tok-comment">///   </span><span class="tok-key">type:</span> <span class="tok-val">File</span>, <span class="tok-key">name:</span> <span class="tok-val">main.rs</span>,
+<span class="tok-comment">///   </span><span class="tok-key">links:</span> <span class="tok-id">[@st-manual-spec-cli-check-command]</span>
+<span class="tok-kw">mod</span> dto;</code></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         2. Background: Why is this needed now?
+         ==================================================================== -->
+    <section id="background" class="page-section">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker">01 / Background</span>
+          <h2 class="section-title">背景：なぜ今、この技術が必要なのか？</h2>
+          <p class="section-intro">
+            ソフトウェア開発では、最初に作った仕様書と実際のプログラムが少しずつズレていく
+            <strong>「乖離（Drift）」</strong>と呼ばれる現象がよく起きます。
+            特に、授業のグループ開発・ハッカソン・卒業研究、そして AI を活用した開発では、次の4つの困りごとが頻繁に顔を出します。
+          </p>
+        </div>
+
+        <div class="term-note">
+          <strong>用語メモ — 乖離（Drift）とは：</strong>
+          仕様書に書いてある設計やルールと、実際に動いているソースコードの内容が、修正を重ねるうちに食い違ってしまう状態のことです。地図（仕様書）の道と、現実の道路（コード）が一致しなくなった状態とも言えます。
+        </div>
+
+        <div class="card-grid-2">
+          <article class="info-card">
+            <span class="card-badge problem">01</span>
+            <h3>仕様書が「書いたっきり」になり、実装とズレていく</h3>
+            <p>
+              開発のスタート時は丁寧に README や設計書を書いていても、締切前のバグ修正や仕様変更でコードだけを先に直しているうちに、ドキュメントが古いまま放置されがちです。
+            </p>
+            <p class="card-example">
+              よくある場面：卒論執筆の直前に見返したら、設計書の図や説明が最終版の実装と合わなくなっていた。
+            </p>
+          </article>
+
+          <article class="info-card">
+            <span class="card-badge problem">02</span>
+            <h3>機能が増えると「どの仕様がどこに実装されているか」追えない</h3>
+            <p>
+              ファイル数が数個のうちは頭の中で把握できても、モジュールやチームメンバーが増えると「この要件はどのファイルのどの処理で実現しているのか」を毎回 grep や勘で探すことになります。
+            </p>
+            <p class="card-example">
+              よくある場面：ハッカソンやチーム開発で、別のメンバーが担当した機能の修正箇所を見つけるのに時間がかかる。
+            </p>
+          </article>
+
+          <article class="info-card">
+            <span class="card-badge problem">03</span>
+            <h3>仕様変更やリファクタリング時に「取り残し（リンク切れ）」が起きる</h3>
+            <p>
+              機能を削ったり名前を変えたりしたとき、コンパイラはコード同士のエラーは教えてくれますが、「存在しない仕様を参照し続けているコメント」や「コードに実装されていない仕様項目」は検出してくれません。
+            </p>
+            <p class="card-example">
+              よくある場面：古い機能仕様を消したつもりが、関連コードや別の設計書に昔の参照が静かに残っていた。
+            </p>
+          </article>
+
+          <article class="info-card">
+            <span class="card-badge problem">04</span>
+            <h3>AI や Spec-Driven ツールで作った「あと」を見守る仕組みが足りない</h3>
+            <p>
+              近年は <code>spec-kit</code> のような <strong>Spec-Driven Development</strong>（仕様書を先に定義して、それをもとに実装を進める開発手法）や AI コーディングによって、仕様書とコードを素早く生成できるようになりました。
+              しかし生成したあとも、人間や AI が手を加え続けるなかで両者の対応関係が崩れていないか見張り続ける仕組みが必要です。
+            </p>
+            <p class="card-example">
+              よくある場面：AI に仕様変更と実装を頼んだ結果、一部だけ仕様書とコードの対応が食い違ってしまった。
+            </p>
+          </article>
+        </div>
+
+        <div class="context-banner">
+          <div>
+            <h3>「作るツール」と「見守り続けるツール」の役割分担</h3>
+            <p>
+              <code>spec-kit</code> や AI エージェントは仕様書・実装の立ち上げを加速してくれます。
+              SpecTrail はその先のフェーズで、日々のコミットや Pull Request を通じて<strong>「地図（仕様）」と「道路（コード）」のつながりが壊れていないか継続的に確認する</strong>役割を担います。
+            </p>
+          </div>
+          <div class="workflow-pills" aria-label="仕様駆動開発におけるSpecTrailの位置づけ">
+            <span class="wf-step">1. 仕様を書く（spec-kit / Markdown）</span>
+            <span class="wf-arrow" aria-hidden="true">→</span>
+            <span class="wf-step">2. 実装・変更（人間 / AI）</span>
+            <span class="wf-arrow" aria-hidden="true">→</span>
+            <span class="wf-step is-spectrail">3. 対応を可視化・検証（SpecTrail）</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         3. Benefits: What do you gain with SpecTrail?
+         ==================================================================== -->
+    <section id="benefits" class="page-section is-alt">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker">02 / Benefits</span>
+          <h2 class="section-title">SpecTrail を使うと何が嬉しいのか？</h2>
+          <p class="section-intro">
+            SpecTrail がもたらす最大の価値は、プロジェクトに手軽な
+            <strong>トレーサビリティ（Traceability）</strong>を導入できることです。
+            特別な重い管理ツールや外部データベースは不要で、ふだん使っている Markdown とソースコードのまま運用できます。
+          </p>
+        </div>
+
+        <div class="term-note">
+          <strong>用語メモ — トレーサビリティ（Traceability）とは：</strong>
+          「どの仕様（理由・要件）が、どのコード（実装）に対応しているか」を後からたどって追跡できる性質のことです。バグ調査や機能追加のときに影響範囲を素早く把握できます。
+        </div>
+
+        <div class="card-grid-2">
+          <article class="info-card">
+            <span class="card-badge benefit">01</span>
+            <h3>仕様とコードの「迷子」を減らせる</h3>
+            <p>
+              ドキュメント側とコード側のアノテーションを ID や <code>links</code> で結ぶことで、双方向の対応関係（Trace）を「ファイルパスと行番号」つきで追跡できます。数週間ぶりに開く自分の卒研コードでも、設計意図からすぐ実装へ辿り着けます。
+            </p>
+          </article>
+
+          <article class="info-card">
+            <span class="card-badge benefit">02</span>
+            <h3>今の状態をパッと一覧・確認できる（<code>show</code>）</h3>
+            <p>
+              <code>show</code> コマンドを実行するだけで、ドキュメントとコードに散らばっているアノテーションを収集し、件数サマリー・ファイル一覧・レイヤー別グループ・トレース詳細の4通りの粒度で表示できます。JSON 出力にも対応しています。
+            </p>
+          </article>
+
+          <article class="info-card">
+            <span class="card-badge benefit">03</span>
+            <h3>PR や CI でズレを自動検知できる（<code>check</code>）</h3>
+            <p>
+              <code>check</code> コマンドは存在しない ID へのリンク切れや不正な記法を自動検証します。GitHub Actions 上では環境変数 <code>GITHUB_ACTIONS=true</code> を自動判定し、PR の差分画面（Files changed）にそのまま警告やエラーをインライン表示できます。
+            </p>
+          </article>
+
+          <article class="info-card">
+            <span class="card-badge benefit">04</span>
+            <h3>設計の抽象度ごとに整理できる（4層モデル）</h3>
+            <p>
+              「なぜ作るのか（方針）」から「具体的な機能仕様」「実装モジュール」までを4つの層で整理できます。設計の粒度がごちゃ混ぜになりにくく、チーム開発の分担や卒業論文の章立て整理にも役立ちます。
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         4. How it Works: 4-Layer Model & Annotation Syntax
+         ==================================================================== -->
+    <section id="how-it-works" class="page-section">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker">03 / Architecture &amp; Syntax</span>
+          <h2 class="section-title">仕組みの解説：4層モデルとアノテーションの書き方</h2>
+          <p class="section-intro">
+            SpecTrail は、仕様ドキュメント側（<code>DocumentAnnotation</code>）とソースコード側（<code>CodeAnnotation</code>）を
+            それぞれ独立した空間として扱い、共通の <strong>4層アノテーションモデル</strong>で構造化したうえで
+            <code>Trace</code>（対応関係）によって結びつけます。
+          </p>
+        </div>
+
+        <div class="term-note">
+          <strong>用語メモ — アノテーション（Annotation）とは：</strong>
+          プログラムの動作には影響しないコメント行（<code>///</code>）などを使って、仕様書やソースコードに書き込む「目印となるメタ情報」のことです。SpecTrail のスキャナーはこの目印を読み取って対応関係を組み立てます。
+        </div>
+
+        <!-- 4-Layer Model SVG Diagram -->
+        <figure class="architecture-figure">
+          <div class="diagram-wrap">
+            <svg
+              class="layer-diagram-svg"
+              viewBox="0 0 880 430"
+              role="img"
+              aria-labelledby="layer-diagram-title layer-diagram-desc"
+            >
+              <title id="layer-diagram-title">SpecTrail 4層アノテーションモデルと Document / Code 間の Trace 構造図</title>
+              <desc id="layer-diagram-desc">
+                左側にドキュメント空間（Markdown 仕様書）、右側にコード空間（ソースコード）を配置し、上から Meta、Abstract、SpecDetail、Implementation の4層で構造化され、中央で Trace（Refines, Implements, Verifies, Derives）によって双方向に対応する構造を示す図。
+              </desc>
+
+              <defs>
+                <marker id="arrow-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f766e"/>
+                </marker>
+                <marker id="arrow-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+                </marker>
+              </defs>
+
+              <!-- Domain column frames -->
+              <rect x="20" y="16" width="330" height="398" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+              <text x="185" y="42" text-anchor="middle" font-size="14" font-weight="800" fill="#0f172a">DocumentAnnotation（仕様空間）</text>
+              <text x="185" y="60" text-anchor="middle" font-size="11.5" fill="#475569">Markdown 仕様書（specify_manual/ ・ specs/ など）</text>
+
+              <rect x="530" y="16" width="330" height="398" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+              <text x="695" y="42" text-anchor="middle" font-size="14" font-weight="800" fill="#0f172a">CodeAnnotation（コード空間）</text>
+              <text x="695" y="60" text-anchor="middle" font-size="11.5" fill="#475569">ソースコード内の /// コメント（src/ など）</text>
+
+              <!-- Center Trace Column -->
+              <rect x="372" y="128" width="136" height="224" rx="12" fill="#f0fdfa" stroke="#99f6e4" stroke-width="1.5" stroke-dasharray="5 4"/>
+              <text x="440" y="152" text-anchor="middle" font-size="12.5" font-weight="800" fill="#115e59">TraceResolver</text>
+              <text x="440" y="170" text-anchor="middle" font-size="10.5" fill="#0f766e">links / 同一ID で対応解決</text>
+              <text x="440" y="218" text-anchor="middle" font-size="11" font-weight="700" fill="#0f766e">Implements</text>
+              <text x="440" y="236" text-anchor="middle" font-size="10.5" fill="#334155">Refines / Verifies / Derives</text>
+              <text x="440" y="310" text-anchor="middle" font-size="10.5" fill="#475569">1対1 に限らず</text>
+              <text x="440" y="326" text-anchor="middle" font-size="10.5" fill="#475569">1対多・多対多も表現</text>
+
+              <!-- Row 1: Meta -->
+              <g data-diagram-layer="meta">
+                <rect x="40" y="78" width="290" height="68" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.8"/>
+                <text x="56" y="102" font-size="12" font-weight="800" fill="#6d28d9">1. Meta（layer: meta）</text>
+                <text x="56" y="120" font-size="11" fill="#334155">設計思想・方針・規約・ルール</text>
+                <text x="56" y="136" font-size="10" fill="#64748b">例: Philosophy, Guideline, Convention, Rule</text>
+
+                <rect x="550" y="78" width="290" height="68" rx="10" fill="#f5f3ff" stroke="#c4b5fd" stroke-width="1.5" stroke-dasharray="4 3"/>
+                <text x="566" y="102" font-size="12" font-weight="700" fill="#6d28d9">Meta（コード側は通常省略）</text>
+                <text x="566" y="120" font-size="11" fill="#475569">方針・メタモデルは主にドキュメント側で管理</text>
+                <text x="566" y="136" font-size="10" fill="#64748b">※ --warn-unimplemented の対象外</text>
+              </g>
+
+              <!-- Row 2: Abstract -->
+              <g data-diagram-layer="abstract">
+                <rect x="40" y="162" width="290" height="68" rx="10" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.8"/>
+                <text x="56" y="186" font-size="12" font-weight="800" fill="#0369a1">2. Abstract（layer: abstract）</text>
+                <text x="56" y="204" font-size="11" fill="#334155">機能・画面・コンポーネントの大きな概念</text>
+                <text x="56" y="220" font-size="10" fill="#64748b">例: Application, Page, Structure, File</text>
+
+                <rect x="550" y="162" width="290" height="68" rx="10" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.8"/>
+                <text x="566" y="186" font-size="12" font-weight="800" fill="#0369a1">2. Abstract（コード側の構造単位）</text>
+                <text x="566" y="204" font-size="11" fill="#334155">ファイル・主要構造体・モジュール</text>
+                <text x="566" y="220" font-size="10" fill="#64748b">例: main.rs, CheckUseCase, AnnotationParser</text>
+              </g>
+
+              <!-- Row 3: SpecDetail -->
+              <g data-diagram-layer="spec-detail">
+                <rect x="40" y="246" width="290" height="68" rx="10" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.8"/>
+                <text x="56" y="270" font-size="12" font-weight="800" fill="#115e59">3. SpecDetail（layer: spec-detail）</text>
+                <text x="56" y="288" font-size="11" fill="#334155">具体的な機能要件・制約・テスト仕様</text>
+                <text x="56" y="304" font-size="10" fill="#64748b">例: Func, NonFunc, Test, Infra, Rule</text>
+
+                <rect x="550" y="246" width="290" height="68" rx="10" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.8"/>
+                <text x="566" y="270" font-size="12" font-weight="800" fill="#115e59">3. SpecDetail（具体的な振る舞い）</text>
+                <text x="566" y="288" font-size="11" fill="#334155">個別コマンド・バリデーション・処理単位</text>
+                <text x="566" y="304" font-size="10" fill="#64748b">links で仕様詳細や上位概念と接続</text>
+              </g>
+
+              <!-- Row 4: Implementation -->
+              <g data-diagram-layer="implementation">
+                <rect x="40" y="330" width="290" height="68" rx="10" fill="#fffbeb" stroke="#b45309" stroke-width="1.8"/>
+                <text x="56" y="354" font-size="12" font-weight="800" fill="#92400e">4. Implementation（layer: implementation）</text>
+                <text x="56" y="372" font-size="11" fill="#334155">技術的な実現設計（DB・Repository 等）</text>
+                <text x="56" y="388" font-size="10" fill="#64748b">status / artifact を任意で付与可能</text>
+
+                <rect x="550" y="330" width="290" height="68" rx="10" fill="#fffbeb" stroke="#b45309" stroke-width="1.8"/>
+                <text x="566" y="354" font-size="12" font-weight="800" fill="#92400e">4. Implementation（実装の実体）</text>
+                <text x="566" y="372" font-size="11" fill="#334155">DomainEntity / DaoRepository / Structure</text>
+                <text x="566" y="388" font-size="10" fill="#64748b">status: Planned | InProgress | Completed</text>
+              </g>
+
+              <!-- Vertical layer links (left side) -->
+              <g pointer-events="none">
+                <line x1="185" y1="146" x2="185" y2="160" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow-slate)"/>
+                <line x1="185" y1="230" x2="185" y2="244" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow-slate)"/>
+                <line x1="185" y1="314" x2="185" y2="328" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow-slate)"/>
+
+                <!-- Cross-space Trace arrows -->
+                <line x1="334" y1="196" x2="544" y2="196" stroke="#0f766e" stroke-width="2" marker-start="url(#arrow-teal)" marker-end="url(#arrow-teal)"/>
+                <line x1="334" y1="280" x2="544" y2="280" stroke="#0f766e" stroke-width="2" marker-start="url(#arrow-teal)" marker-end="url(#arrow-teal)"/>
+                <line x1="334" y1="364" x2="544" y2="364" stroke="#0f766e" stroke-width="2" marker-start="url(#arrow-teal)" marker-end="url(#arrow-teal)"/>
+                <path d="M 544 210 C 460 210, 420 268, 334 268" fill="none" stroke="#0f766e" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arrow-teal)"/>
+              </g>
+            </svg>
+          </div>
+          <figcaption>
+            図1: <code>specify_manual/meta.md</code> で定義される4層モデルと、Document / Code 空間を結ぶ Trace の関係（図の各層をクリックまたはホバーすると下の詳細カードが強調表示されます）。
+          </figcaption>
+        </figure>
+
+        <!-- 4 Layer Detail Cards -->
+        <div class="layer-cards">
+          <article class="layer-card" data-layer="meta">
+            <span class="layer-pill meta">layer: meta</span>
+            <h3>MetaAnnotation</h3>
+            <p>
+              設計思想・命名規約・運用ガイドラインなど、システム全体の土台となるルールを記述する層です。機能そのものではなく設計の前提を支えます。
+            </p>
+            <div class="layer-meta-info">
+              主な <code>type</code>: Philosophy / Guideline / Convention / Structure / Rule<br>
+              リンク先: <code>Meta</code>
+            </div>
+          </article>
+
+          <article class="layer-card" data-layer="abstract">
+            <span class="layer-pill abstract">layer: abstract</span>
+            <h3>AbstractAnnotation</h3>
+            <p>
+              「何のために存在する機能・部品か」という大きな概念を表す層です。画面・CLIコマンド群・主要コンポーネントなどが該当します。
+            </p>
+            <div class="layer-meta-info">
+              主な <code>type</code>: Page / Application / BackgroundComponent / Structure / File<br>
+              リンク先: <code>Meta</code> / <code>Abstract</code> / <code>SpecDetail</code>
+            </div>
+          </article>
+
+          <article class="layer-card" data-layer="spec-detail">
+            <span class="layer-pill spec-detail">layer: spec-detail</span>
+            <h3>SpecDetailAnnotation</h3>
+            <p>
+              上位の概念を具体化した機能仕様・非機能要件・ルール・テスト仕様を定義する層です。仕様書と実装の橋渡し役になります。
+            </p>
+            <div class="layer-meta-info">
+              主な <code>type</code>: Func / NonFunc / Test / Infra / Convention / Rule<br>
+              リンク先: <code>Abstract</code> / <code>Implementation</code>
+            </div>
+          </article>
+
+          <article class="layer-card" data-layer="implementation">
+            <span class="layer-pill implementation">layer: implementation</span>
+            <h3>ImplementationAnnotation</h3>
+            <p>
+              具体的なデータモデルやリポジトリなど、技術的な実現単位を表す層です。任意で進捗 <code>status</code> や成果物 <code>artifact</code> を書けます。
+            </p>
+            <div class="layer-meta-info">
+              主な <code>type</code>: DomainEntity / DaoRepository / DatabaseSchema / Structure<br>
+              任意属性: <code>status</code> / <code>artifact</code>
+            </div>
+          </article>
+        </div>
+
+        <!-- Unified Annotation Syntax Anatomy -->
+        <div class="syntax-box">
+          <p class="syntax-box-title">実装されているアノテーション基本構文（src/domains/services/annotation/parser.rs）</p>
+          <pre class="syntax-line"><code><span class="tok-comment">/// </span><span class="tok-id">[@&lt;id&gt;]</span> <span class="tok-key">layer:</span> <span class="tok-val">&lt;layer&gt;</span>, <span class="tok-key">type:</span> <span class="tok-val">&lt;type&gt;</span>, <span class="tok-key">name:</span> <span class="tok-val">&lt;name&gt;</span><span class="tok-dim">[, links: [@&lt;target-id&gt;, ...]][, status: &lt;status&gt;][, artifact: &lt;path&gt;]</span></code></pre>
+          <div class="syntax-legend">
+            <span><strong class="tok-id">[@id]</strong> 一意な識別子</span>
+            <span><strong class="tok-key">layer:</strong> <code>meta</code> / <code>abstract</code> / <code>spec-detail</code> / <code>implementation</code></span>
+            <span><strong class="tok-key">links:</strong> 関連先 ID の配列（任意）</span>
+            <span><strong class="tok-key">status:</strong> <code>Planned</code> / <code>InProgress</code> / <code>Completed</code>（Implementation 層で任意）</span>
+          </div>
+        </div>
+
+        <!-- Side-by-side Document vs Code Concrete Examples -->
+        <div class="code-pair">
+          <div class="code-block">
+            <div class="code-block-header">
+              <span class="code-block-title">
+                <span class="bridge-tag doc">Document</span>
+                仕様書側（Markdown 例：samples/rust/simple_sample/spec.md）
+              </span>
+            </div>
+            <pre><code><span class="tok-heading">### Requirement 2</span>
+
+<span class="tok-comment">/// </span><span class="tok-id">[@ss-simple-sample-requirement-2]</span> <span class="tok-key">layer:</span> <span class="tok-val">abstract</span>, <span class="tok-key">type:</span> <span class="tok-val">Philosophy</span>, <span class="tok-key">name:</span> <span class="tok-val">Requirement 2</span>
+
+- Reject empty or whitespace-only values
+
+<span class="tok-heading">### Domain</span>
+
+<span class="tok-comment">/// </span><span class="tok-id">[@ss-simple-sample-domain]</span> <span class="tok-key">layer:</span> <span class="tok-val">implementation</span>, <span class="tok-key">type:</span> <span class="tok-val">Structure</span>, <span class="tok-key">name:</span> <span class="tok-val">Domain</span>
+
+- `src/domain.rs` validates the input name</code></pre>
+          </div>
+
+          <div class="code-block">
+            <div class="code-block-header">
+              <span class="code-block-title">
+                <span class="bridge-tag code">Code</span>
+                ソースコード側（Rust 例：samples/rust/simple_sample/src/domain.rs）
+              </span>
+            </div>
+            <pre><code><span class="tok-comment">/// </span><span class="tok-id">[@ss-simple-sample]</span> <span class="tok-key">layer:</span> <span class="tok-val">implementation</span>, <span class="tok-key">type:</span> <span class="tok-val">Structure</span>, <span class="tok-key">name:</span> <span class="tok-val">Simple Sample</span>
+<span class="tok-comment">/// </span><span class="tok-id">[@ss-simple-sample-domain]</span> <span class="tok-key">layer:</span> <span class="tok-val">implementation</span>, <span class="tok-key">type:</span> <span class="tok-val">Structure</span>, <span class="tok-key">name:</span> <span class="tok-val">Domain</span>
+<span class="tok-comment">/// </span><span class="tok-id">[@ss-simple-sample-requirement-2]</span> <span class="tok-key">layer:</span> <span class="tok-val">implementation</span>, <span class="tok-key">type:</span> <span class="tok-val">Structure</span>, <span class="tok-key">name:</span> <span class="tok-val">Requirement 2</span>
+
+<span class="tok-kw">pub fn</span> <span class="tok-fn">validate_name</span>(name: String) -&gt; Result&lt;String, String&gt; {
+    <span class="tok-kw">let</span> trimmed = name.trim().to_owned();
+    <span class="tok-kw">if</span> trimmed.is_empty() {
+        Err(String::from(<span class="tok-val">"name must not be empty"</span>))
+    } <span class="tok-kw">else</span> {
+        Ok(trimmed)
+    }
+}</code></pre>
+          </div>
+        </div>
+
+        <div class="config-callout">
+          <div>
+            <h4>スキャン対象ディレクトリは TOML 設定ファイルで切り替え可能</h4>
+            <p>
+              既定の <code>src/config/default.toml</code> では <code>specify_manual/</code>（<code>.md</code>）と <code>src/</code>（<code>.rs</code>）を対象にしていますが、
+              自分のプロジェクトで <code>specs/</code> に仕様書を置く場合も、設定ファイルの <code>head</code> と <code>extension</code> を書き換えるだけでそのまま使えます。
+              また、明示的な <code>links: [@spec-id]</code> でも、上のサンプルのような「ドキュメントとコードでの同一 ID」でもトレースを解決できます。
+            </p>
+          </div>
+          <div class="code-block">
+            <div class="code-block-header">
+              <span class="code-block-title">src/config/default.toml</span>
+            </div>
+            <pre><code><span class="tok-key">[source]</span>
+head = <span class="tok-val">"src/"</span>
+extension = <span class="tok-val">".rs"</span>
+
+<span class="tok-key">[document]</span>
+head = <span class="tok-val">"specify_manual/"</span>
+extension = <span class="tok-val">".md"</span>
+
+<span class="tok-key">[annotation]</span>
+prefix = <span class="tok-val">"@st-"</span></code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         5. Command Experience: show & check
+         ==================================================================== -->
+    <section id="commands" class="page-section is-alt">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker">04 / CLI Walkthrough</span>
+          <h2 class="section-title">コマンド体験：<code>show</code> と <code>check</code></h2>
+          <p class="section-intro">
+            SpecTrail は「人間が現状を理解するための <code>show</code>」と「CI やローカルで整合性を自動検査する <code>check</code>」の2つのコマンドに責務を分けています。
+            実際の出力例をタブで切り替えながら確認してみましょう。
+          </p>
+        </div>
+
+        <div class="cli-note">
+          <strong>実行方法の補足：</strong>
+          現在のリポジトリ（<code>Cargo.toml</code>）では <code>show</code> と <code>check</code> が2つの Cargo バイナリとして提供されており、
+          ローカル開発時は <code>cargo run --bin show -- ...</code> / <code>cargo run --bin check -- ...</code> として実行します（設計仕様書では概念的に <code>spectrail show</code> / <code>spectrail check</code> と表記されています）。
+        </div>
+
+        <!-- 5-1. show command -->
+        <div class="command-block">
+          <div class="command-heading">
+            <span class="cmd-tag">show</span>
+            <h3>仕様とコードのつながりを一覧・可視化する</h3>
+          </div>
+          <p class="command-desc">
+            リポジトリ内のドキュメントとソースコードをスキャンし、検出されたアノテーションと解決されたトレースを表示します。
+            <code>--view</code> で粒度（<code>summary</code> / <code>list</code> / <code>group</code> / <code>detail</code>）を、
+            <code>--format</code> で形式（<code>text</code> / <code>json</code>）を切り替えられます。
+          </p>
+
+          <div class="tabs" data-tabs>
+            <div class="tablist" role="tablist" aria-label="showコマンドの出力例切り替え">
+              <button type="button" role="tab" id="tab-show-summary" aria-selected="true" tabindex="0">
+                全体サマリー（--view summary）
+              </button>
+              <button type="button" role="tab" id="tab-show-detail" aria-selected="false" tabindex="-1">
+                詳細とトレース（--view detail）
+              </button>
+              <button type="button" role="tab" id="tab-show-group" aria-selected="false" tabindex="-1">
+                層・種別グループ（--view group）
+              </button>
+            </div>
+
+            <div class="tab-panels">
+              <div role="tabpanel" aria-labelledby="tab-show-summary" tabindex="0">
+                <div class="tab-panel-inner">
+                  <p class="tab-panel-caption">
+                    SpecTrail リポジトリ自身を対象（<code>src/config/default.toml</code>）に実行した実際の出力です。ファイル数・アノテーション数・解決済みトレース数・警告数を一目で把握できます。
+                  </p>
+                  <div class="code-block">
+                    <div class="code-block-header">
+                      <span class="code-block-title">Terminal — show --view summary</span>
+                      <button type="button" class="copy-btn" data-copy-target="cmd-show-summary">コマンドをコピー</button>
+                    </div>
+                    <pre><code id="cmd-show-summary" data-copy-text="cargo run --bin show -- --target all --view summary --format text --config src/config/default.toml"><span class="tok-prompt">$ </span>cargo run --bin show -- --target all --view summary --format text --config src/config/default.toml
+
+Show summary
+  code files: 24
+  code annotations: 86
+  document files: 13
+  document annotations: 80
+  traces: 46
+  warnings: <span class="tok-ok">0</span></code></pre>
+                  </div>
+                </div>
+              </div>
+
+              <div role="tabpanel" aria-labelledby="tab-show-detail" hidden="until-found">
+                <div class="tab-panel-inner">
+                  <p class="tab-panel-caption">
+                    同梱サンプル（<code>src/config/simple_sample.toml</code>）に対する <code>--view detail</code> の出力抜粋です。
+                    末尾の <strong>Traces</strong> セクションで「どのコードの何行目が、どの仕様書の何行目を実装しているか」が明示されます。
+                  </p>
+                  <div class="code-block">
+                    <div class="code-block-header">
+                      <span class="code-block-title">Terminal — show --view detail（抜粋）</span>
+                      <button type="button" class="copy-btn" data-copy-target="cmd-show-detail">コマンドをコピー</button>
+                    </div>
+                    <pre><code id="cmd-show-detail" data-copy-text="cargo run --bin show -- --target all --view detail --format text --config src/config/simple_sample.toml"><span class="tok-prompt">$ </span>cargo run --bin show -- --target all --view detail --format text --config src/config/simple_sample.toml
+
+<span class="tok-heading">=== Document Annotations ===</span>
+File: samples/rust/simple_sample/spec.md
+  <span class="tok-id">[@ss-simple-sample-requirement-2]</span> line: 21, Layer: Abstract, Type: Some(Philosophy), Name: Requirement 2
+  <span class="tok-id">[@ss-simple-sample-domain]</span> line: 67, Layer: Implementation, Type: Some(Structure), Name: Domain, Artifact: samples/rust/simple_sample/spec.md, Status: None
+
+<span class="tok-heading">=== Code Annotations ===</span>
+File: samples/rust/simple_sample/src/domain.rs
+  <span class="tok-id">[@ss-simple-sample-domain]</span> line: 2, Layer: Implementation, Type: Some(Structure), Name: Domain, Artifact: samples/rust/simple_sample/src/domain.rs, Status: None
+  <span class="tok-id">[@ss-simple-sample-requirement-2]</span> line: 3, Layer: Implementation, Type: Some(Structure), Name: Requirement 2, Artifact: samples/rust/simple_sample/src/domain.rs, Status: None
+
+<span class="tok-heading">=== Traces ===</span>
+  <span class="tok-id">[@ss-simple-sample-domain]</span> (Implementation; code samples/rust/simple_sample/src/domain.rs:2) <span class="tok-ok">--Implements--&gt;</span> <span class="tok-id">[@ss-simple-sample-domain]</span> (Implementation; document samples/rust/simple_sample/spec.md:67)
+  <span class="tok-id">[@ss-simple-sample-requirement-2]</span> (Implementation; code samples/rust/simple_sample/src/domain.rs:3) <span class="tok-ok">--Implements--&gt;</span> <span class="tok-id">[@ss-simple-sample-requirement-2]</span> (Abstract; document samples/rust/simple_sample/spec.md:21)</code></pre>
+                  </div>
+                </div>
+              </div>
+
+              <div role="tabpanel" aria-labelledby="tab-show-group" hidden="until-found">
+                <div class="tab-panel-inner">
+                  <p class="tab-panel-caption">
+                    <code>--view group</code> を使うと、4層（Layer）と種別（Type）ごとにアノテーションをツリー状に整理して表示します。
+                  </p>
+                  <div class="code-block">
+                    <div class="code-block-header">
+                      <span class="code-block-title">Terminal — show --view group（抜粋）</span>
+                      <button type="button" class="copy-btn" data-copy-target="cmd-show-group">コマンドをコピー</button>
+                    </div>
+                    <pre><code id="cmd-show-group" data-copy-text="cargo run --bin show -- --target all --view group --format text --config src/config/simple_sample.toml"><span class="tok-prompt">$ </span>cargo run --bin show -- --target all --view group --format text --config src/config/simple_sample.toml
+
+<span class="tok-heading">Layer: Abstract</span>
+  <span class="tok-key">Type: Philosophy</span>
+    - <span class="tok-id">@ss-simple-sample-requirements</span>: Requirements (samples/rust/simple_sample/spec.md)
+    - <span class="tok-id">@ss-simple-sample-requirement-1</span>: Requirement 1 (samples/rust/simple_sample/spec.md)
+    - <span class="tok-id">@ss-simple-sample-requirement-2</span>: Requirement 2 (samples/rust/simple_sample/spec.md)
+  <span class="tok-key">Type: Structure</span>
+    - <span class="tok-id">@ss-simple-sample-structure-main</span>: Main Structure (samples/rust/simple_sample/spec.md)
+    - <span class="tok-id">@ss-simple-sample-structure-main</span>: Main Structure (samples/rust/simple_sample/src/main.rs)</code></pre>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="table-scroll">
+            <table class="data-table">
+              <caption><code>show</code> コマンドの主なオプション（<code>src/bin/show/dto.rs</code> 準拠）</caption>
+              <thead>
+                <tr>
+                  <th scope="col">オプション</th>
+                  <th scope="col">指定できる値</th>
+                  <th scope="col">役割</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>--target</code>（必須）</td>
+                  <td><code>all</code> / <code>document</code> / <code>code</code></td>
+                  <td>表示対象（両方・ドキュメントのみ・コードのみ）を指定</td>
+                </tr>
+                <tr>
+                  <td><code>--view</code></td>
+                  <td><code>summary</code> / <code>list</code>（既定） / <code>group</code> / <code>detail</code></td>
+                  <td>出力する情報の粒度を切り替え</td>
+                </tr>
+                <tr>
+                  <td><code>--format</code></td>
+                  <td><code>text</code>（既定） / <code>json</code></td>
+                  <td>人間向けのテキスト形式か、ツール連携向けの JSON 形式かを選択</td>
+                </tr>
+                <tr>
+                  <td><code>--config</code></td>
+                  <td>TOML ファイルパス（既定: <code>src/config/default.toml</code>）</td>
+                  <td>スキャン対象ディレクトリや拡張子の設定ファイルを切り替え</td>
+                </tr>
+                <tr>
+                  <td><code>--scope</code>（実験的・計画中）</td>
+                  <td>対象 ID / スコープ文字列</td>
+                  <td>特定 ID への絞り込み検索用として予約（<code>--mode search</code> は今後実装予定）</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 5-2. check command -->
+        <div class="command-block">
+          <div class="command-heading">
+            <span class="cmd-tag">check</span>
+            <h3>リンク切れや未実装仕様を自動検知する</h3>
+          </div>
+          <p class="command-desc">
+            <code>check</code> コマンドは、存在しない ID を指しているリンク切れ（<code>broken_link</code>）や不正なレイヤー・種別・構文エラーを <strong>Error</strong> として検知します。
+            さらに <code>--warn-unimplemented</code> を付けると、仕様書には書かれているのにコードから一度も参照されていない項目（<code>unimplemented_spec</code>、Meta 層は除外）を <strong>Warning</strong> として報告します。
+          </p>
+
+          <div class="tabs" data-tabs>
+            <div class="tablist" role="tablist" aria-label="checkコマンドの出力形式切り替え">
+              <button type="button" role="tab" id="tab-check-text" aria-selected="true" tabindex="0">
+                ローカル確認（--format text）
+              </button>
+              <button type="button" role="tab" id="tab-check-github" aria-selected="false" tabindex="-1">
+                GitHub Actions 形式（--format github）
+              </button>
+              <button type="button" role="tab" id="tab-check-json" aria-selected="false" tabindex="-1">
+                JSON 出力（--format json）
+              </button>
+            </div>
+
+            <div class="tab-panels">
+              <div role="tabpanel" aria-labelledby="tab-check-text" tabindex="0">
+                <div class="tab-panel-inner">
+                  <p class="tab-panel-caption">
+                    ローカル環境では既定で <code>text</code> 形式が選ばれ、ファイルパス・行番号・原因と件数サマリーが表示されます。
+                  </p>
+                  <div class="code-block">
+                    <div class="code-block-header">
+                      <span class="code-block-title">Terminal — check --warn-unimplemented（出力イメージ）</span>
+                      <button type="button" class="copy-btn" data-copy-target="cmd-check-text">コマンドをコピー</button>
+                    </div>
+                    <pre><code id="cmd-check-text" data-copy-text="cargo run --bin check -- --warn-unimplemented --config src/config/default.toml"><span class="tok-prompt">$ </span>cargo run --bin check -- --warn-unimplemented --config src/config/default.toml
+
+<span class="tok-err">[ERROR]</span> src/bin/check/main.rs:1 - Link target '@st-manual-spec-old-cmd' not found (referenced from @st-code-bin-check-main-file)
+<span class="tok-warn">[WARN] </span> specify_manual/command_design/show_annotattion/useage.md:5 - Unimplemented Spec: '@st-manual-usage-show-all' (Show All Annotations) is not referenced in code
+Found 1 error, 1 warning.</code></pre>
+                  </div>
+                </div>
+              </div>
+
+              <div role="tabpanel" aria-labelledby="tab-check-github" hidden="until-found">
+                <div class="tab-panel-inner">
+                  <p class="tab-panel-caption">
+                    <code>--format github</code> を指定するか、環境変数 <code>GITHUB_ACTIONS=true</code> 下で実行すると、GitHub Actions の Workflow Commands（<code>::error</code> / <code>::warning</code>）形式で出力します。
+                  </p>
+                  <div class="code-block">
+                    <div class="code-block-header">
+                      <span class="code-block-title">GitHub Actions Log — check --strict --warn-unimplemented --format github</span>
+                      <button type="button" class="copy-btn" data-copy-target="cmd-check-gh">コマンドをコピー</button>
+                    </div>
+                    <pre><code id="cmd-check-gh" data-copy-text="cargo run --bin check -- --strict --warn-unimplemented --format github"><span class="tok-prompt">$ </span>cargo run --bin check -- --strict --warn-unimplemented --format github
+
+<span class="tok-err">::error</span> file=src/bin/check/main.rs,line=1::Link target '@st-manual-spec-old-cmd' not found (referenced from @st-code-bin-check-main-file)
+<span class="tok-warn">::warning</span> file=specify_manual/command_design/show_annotattion/useage.md,line=5::Unimplemented Spec: '@st-manual-usage-show-all' (Show All Annotations) is not referenced in code</code></pre>
+                  </div>
+                </div>
+              </div>
+
+              <div role="tabpanel" aria-labelledby="tab-check-json" hidden="until-found">
+                <div class="tab-panel-inner">
+                  <p class="tab-panel-caption">
+                    <code>--format json</code> を使うと、<code>summary</code> と <code>issues</code> 配列の構造化 JSON を出力でき、独自スクリプトやレポート生成と連携できます（<code>simple_sample.toml</code> での実出力抜粋）。
+                  </p>
+                  <div class="code-block">
+                    <div class="code-block-header">
+                      <span class="code-block-title">JSON — check --warn-unimplemented --format json</span>
+                      <button type="button" class="copy-btn" data-copy-target="cmd-check-json">コマンドをコピー</button>
+                    </div>
+                    <pre><code id="cmd-check-json" data-copy-text="cargo run --bin check -- --warn-unimplemented --format json --config src/config/simple_sample.toml">{
+  <span class="tok-key">"summary"</span>: {
+    <span class="tok-key">"errors"</span>: 0,
+    <span class="tok-key">"warnings"</span>: 13
+  },
+  <span class="tok-key">"issues"</span>: [
+    {
+      <span class="tok-key">"severity"</span>: <span class="tok-val">"warning"</span>,
+      <span class="tok-key">"type"</span>: <span class="tok-val">"unimplemented_spec"</span>,
+      <span class="tok-key">"file"</span>: <span class="tok-val">"samples/rust/simple_sample/spec.md"</span>,
+      <span class="tok-key">"line"</span>: 11,
+      <span class="tok-key">"spec_id"</span>: <span class="tok-val">"ss-simple-sample-requirements"</span>,
+      <span class="tok-key">"message"</span>: <span class="tok-val">"Unimplemented Spec: '@ss-simple-sample-requirements' (Requirements) is not referenced in code"</span>
+    }
+  ]
+}</code></pre>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Default vs --strict comparison -->
+          <div class="mode-compare">
+            <article class="mode-card">
+              <div class="mode-card-top">
+                <h4>既定モード（オプションなし）</h4>
+                <span class="exit-pill soft">Error 時も exit 0</span>
+              </div>
+              <p>
+                不整合を検知してもログや PR アノテーションで開発者に伝えるだけにとどめ、終了コード <code>0</code>（正常終了）を返します。
+              </p>
+              <ul>
+                <li>ハッカソンや開発初期など、仕様と実装がまだ揺れている時期に最適</li>
+                <li>CI のビルドやマージを止めずに「ズレに気づく習慣」だけ導入できる</li>
+              </ul>
+            </article>
+
+            <article class="mode-card">
+              <div class="mode-card-top">
+                <h4>厳格モード（<code>--strict</code>）</h4>
+                <span class="exit-pill strict">Error 1件以上で exit 1</span>
+              </div>
+              <p>
+                リンク切れなどの Error が1件でも見つかった場合に終了コード <code>1</code>（異常終了）を返し、CI を失敗させてマージを防ぎます。
+              </p>
+              <ul>
+                <li>チーム開発のメインブランチ保護や、卒業研究の提出前チェックに最適</li>
+                <li>なお <code>--warn-unimplemented</code> の Warning は終了コードに影響しません</li>
+              </ul>
+            </article>
+          </div>
+
+          <div class="table-scroll">
+            <table class="data-table">
+              <caption><code>check</code> コマンドの終了コードとオプション仕様（<code>src/bin/check/main.rs</code> 準拠）</caption>
+              <thead>
+                <tr>
+                  <th scope="col">検出された状態</th>
+                  <th scope="col"><code>--strict</code> 未指定</th>
+                  <th scope="col"><code>--strict</code> 指定</th>
+                  <th scope="col">補足</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Error なし（Warning のみ含む）</td>
+                  <td><code>0</code></td>
+                  <td><code>0</code></td>
+                  <td>未実装仕様（Warning）は開発途中の正常状態として許容</td>
+                </tr>
+                <tr>
+                  <td>Error あり（リンク切れ・不正レイヤー等）</td>
+                  <td><code>0</code></td>
+                  <td><code>1</code></td>
+                  <td><code>--strict</code> 指定時のみ CI を失敗させてブロック</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- GitHub Actions PR Files changed inline annotation mockup -->
+          <div class="pr-mock" aria-label="GitHub Actions の PR 画面でのインライン表示イメージ">
+            <div class="pr-mock-topbar">
+              <span class="pr-mock-title">
+                <span class="pr-pill">Files changed</span>
+                GitHub PR 画面でのインライン表示イメージ（<code>::error</code> / <code>::warning</code>）
+              </span>
+              <span class="pr-mock-note">GITHUB_ACTIONS=true で自動出力</span>
+            </div>
+
+            <div class="pr-file">
+              <div class="pr-file-header">
+                <span>src/bin/check/main.rs</span>
+                <span>Line 1</span>
+              </div>
+              <div class="pr-diff">
+                <div class="pr-line is-added">
+                  <span class="pr-ln">1</span>
+                  <span class="pr-code">+ /// [@st-code-bin-check-main-file] layer: abstract, type: File, name: main.rs, links: [@st-manual-spec-old-cmd]</span>
+                </div>
+                <div class="pr-line">
+                  <span class="pr-ln">2</span>
+                  <span class="pr-code">  mod dto;</span>
+                </div>
+              </div>
+              <div class="pr-annotation is-error">
+                <div class="pr-annotation-head">
+                  <span>Check failure on line 1 in src/bin/check/main.rs</span>
+                  <span>— SpecTrail Check (::error)</span>
+                </div>
+                <div class="pr-annotation-body">
+                  <code>Link target '@st-manual-spec-old-cmd' not found (referenced from @st-code-bin-check-main-file)</code>
+                  <br>
+                  存在しない仕様 ID を参照しているため、レビュー画面上の該当行に直接赤色のエラーが表示されます。
+                </div>
+              </div>
+            </div>
+
+            <div class="pr-file">
+              <div class="pr-file-header">
+                <span>specify_manual/command_design/show_annotattion/useage.md</span>
+                <span>Line 5</span>
+              </div>
+              <div class="pr-diff">
+                <div class="pr-line">
+                  <span class="pr-ln">4</span>
+                  <span class="pr-code">  ### Show All Annotations</span>
+                </div>
+                <div class="pr-line is-added">
+                  <span class="pr-ln">5</span>
+                  <span class="pr-code">+ /// [@st-manual-usage-show-all] layer: spec-detail, type: Func, name: Show All Annotations</span>
+                </div>
+              </div>
+              <div class="pr-annotation is-warning">
+                <div class="pr-annotation-head">
+                  <span>Check warning on line 5 in specify_manual/command_design/show_annotattion/useage.md</span>
+                  <span>— SpecTrail Check (::warning)</span>
+                </div>
+                <div class="pr-annotation-body">
+                  <code>Unimplemented Spec: '@st-manual-usage-show-all' (Show All Annotations) is not referenced in code</code>
+                  <br>
+                  <code>--warn-unimplemented</code> を有効にすると、まだコード側で参照されていない仕様項目が黄色の警告として浮かび上がります。
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         6. Design Craft & Development Story
+         ==================================================================== -->
+    <section id="design" class="page-section">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker">05 / Design &amp; Craft</span>
+          <h2 class="section-title">設計のこだわり・開発ストーリー</h2>
+          <p class="section-intro">
+            SpecTrail は「仕様とコードをつなぐツール」だからこそ、自分自身の開発プロセスでもその仕組みを実践しながら設計を磨いています。
+            リポジトリの中身を覗いてみると、情報系学生にとっても学びの多い設計ポイントがいくつか見えてきます。
+          </p>
+        </div>
+
+        <div class="term-note">
+          <strong>用語メモ — ドッグフーディング（Dogfooding）とは：</strong>
+          自分たちで作っているソフトウェアやツールを、自分たち自身の普段の開発現場で実際に使い込んで検証することです。使いにくさや設計の穴を早い段階で見つけられる利点があります。
+        </div>
+
+        <!-- Dogfooding Highlight Panel -->
+        <div class="dogfood-panel">
+          <h3>SpecTrail 自身を SpecTrail で管理する「自己アノテーション」</h3>
+          <p>
+            SpecTrail リポジトリでは、自身の仕様書ディレクトリ <code>specify_manual/</code> と Rust ソースコード <code>src/</code> の両方にアノテーションを付与しています。
+            さらに、<code>src/use_case/check/check_use_case.rs</code> のユニットテスト <code>test_execute_succeeds_with_default_config</code> が<strong>自リポジトリに対して <code>CheckUseCase</code> を実行し、エラー 0 件・警告 0 件であることをテストで保証</strong>しています。
+          </p>
+
+          <div class="dogfood-grid" aria-label="SpecTrail リポジトリ自身への show --view summary 実行結果">
+            <div class="stat-tile">
+              <span class="stat-value">13</span>
+              <span class="stat-label">Document Files</span>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-value">80</span>
+              <span class="stat-label">Document Annotations</span>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-value">24</span>
+              <span class="stat-label">Code Files</span>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-value">86</span>
+              <span class="stat-label">Code Annotations</span>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-value">46</span>
+              <span class="stat-label">Resolved Traces</span>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-value is-zero">0</span>
+              <span class="stat-label">Check Errors</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-grid-2">
+          <article class="info-card">
+            <span class="card-badge design">A</span>
+            <h3>意図（仕様）と実現（コード）をあえて混ぜない設計</h3>
+            <p>
+              <code>specify_manual/meta.md</code> では、ドキュメント空間とコード空間をひとつのモデルに潰さず、並列な2つの空間（<code>SpecTrailUnit</code>）として定義しています。
+              これにより、1つの仕様が複数ファイルにまたがる実装や、途中段階の部分的な対応も無理なく表現できます。
+            </p>
+          </article>
+
+          <article class="info-card">
+            <span class="card-badge design">B</span>
+            <h3>軽量な Rust 製 CLI とクリーンなレイヤー分割</h3>
+            <p>
+              Rust（Edition 2024）で実装されており、依存クレートは <code>serde</code>・<code>serde_json</code>・<code>toml</code>・<code>regex</code>・<code>log</code>・<code>env_logger</code> のみ。
+              <code>src/bin/</code>（CLI・出力）・<code>src/use_case/</code>（ユースケース）・<code>src/domains/</code>（モデル・パーサー・リゾルバー）と責務が明快に分かれています。
+            </p>
+          </article>
+
+          <article class="info-card">
+            <span class="card-badge design">C</span>
+            <h3><code>show</code>（閲覧）と <code>check</code>（検証）の責務分離</h3>
+            <p>
+              人間が全体像を掴むための <code>show</code> と、CI で合否を判定する <code>check</code> を別バイナリとして分離しています。
+              <code>check</code> は終了コード制御や GitHub Actions 向けエスケープ処理に集中でき、外部ツールや CI への組み込みがシンプルになります。
+            </p>
+          </article>
+
+          <article class="info-card">
+            <span class="card-badge design">D</span>
+            <h3>テスト用ダミーを誤検知しない無視ルール</h3>
+            <p>
+              ユニットテストの中にサンプル用のアノテーション文字列を書くと、通常のツールではリンク切れとして誤検知されがちです。
+              SpecTrail では <code>_fixture_</code> プレフィックスを既定で除外し、設定ファイルの <code>[scanner].ignored_prefixes</code> でも追加指定できるように設計されています。
+            </p>
+          </article>
+        </div>
+
+        <!-- Quick Start Box -->
+        <div class="quickstart-box">
+          <h3>手元で SpecTrail を動かしてみる</h3>
+          <p>
+            Rust 環境（<code>cargo</code>）があれば、リポジトリを clone するだけですぐに SpecTrail 自身の解析や、同梱サンプル（<code>samples/rust/simple_sample/</code>）のトレース結果を確認できます。
+          </p>
+          <div class="code-block">
+            <div class="code-block-header">
+              <span class="code-block-title">Quick Start — Clone &amp; Run</span>
+              <button type="button" class="copy-btn" data-copy-target="cmd-quickstart">コマンドをコピー</button>
+            </div>
+            <pre><code id="cmd-quickstart" data-copy-text="git clone https://github.com/daikihi/SpecTrail.git
+cd SpecTrail
+cargo run --bin show -- --target all --view summary --config src/config/default.toml
+cargo run --bin show -- --target all --view detail --config src/config/simple_sample.toml
+cargo run --bin check -- --strict --config src/config/default.toml"><span class="tok-comment"># 1. リポジトリを取得</span>
+<span class="tok-prompt">$ </span>git clone https://github.com/daikihi/SpecTrail.git
+<span class="tok-prompt">$ </span>cd SpecTrail
+
+<span class="tok-comment"># 2. SpecTrail 自身のアノテーション概要を確認</span>
+<span class="tok-prompt">$ </span>cargo run --bin show -- --target all --view summary --config src/config/default.toml
+
+<span class="tok-comment"># 3. 同梱サンプルで仕様 ↔ コードのトレース詳細を確認</span>
+<span class="tok-prompt">$ </span>cargo run --bin show -- --target all --view detail --config src/config/simple_sample.toml
+
+<span class="tok-comment"># 4. 整合性チェック（厳格モード）を実行</span>
+<span class="tok-prompt">$ </span>cargo run --bin check -- --strict --config src/config/default.toml</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ======================================================================
+       Footer
+       ====================================================================== -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>SpecTrail</strong> — 仕様書と実装コードをつなぐ Rust 製 CLI ツール
+      </div>
+      <ul class="footer-links">
+        <li>
+          <a href="../" lang="en" hreflang="en">English</a>
+        </li>
+        <li>
+          <a href="https://github.com/daikihi/SpecTrail" target="_blank" rel="noopener noreferrer">
+            GitHub リポジトリ
+          </a>
+        </li>
+        <li>
+          <a href="https://github.com/daikihi/SpecTrail/blob/main/README.md" target="_blank" rel="noopener noreferrer">
+            README.md
+          </a>
+        </li>
+        <li>
+          <a href="https://github.com/daikihi/SpecTrail/blob/main/specify_manual/meta.md" target="_blank" rel="noopener noreferrer">
+            メタモデル定義（meta.md）
+          </a>
+        </li>
+        <li>
+          <a href="https://github.com/daikihi/SpecTrail/tree/main/samples/rust/simple_sample" target="_blank" rel="noopener noreferrer">
+            Simple Sample
+          </a>
+        </li>
+      </ul>
+    </div>
+  </footer>
+</body>
+</html>
