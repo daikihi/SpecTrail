@@ -127,9 +127,17 @@ pub mod scenario_c {
             i.severity == CheckSeverity::Error && i.issue_type == "invalid_annotation_format"
         }));
         assert_eq!(response.issues[0].line, 2);
-        assert!(response.issues[0].message.contains("Missing required field(s) [name]"));
+        assert!(
+            response.issues[0]
+                .message
+                .contains("Missing required field(s) [name]")
+        );
         assert_eq!(response.issues[1].line, 3);
-        assert!(response.issues[1].message.contains("Unknown annotation field 'statu'"));
+        assert!(
+            response.issues[1]
+                .message
+                .contains("Unknown annotation field 'statu'")
+        );
     }
 }
 

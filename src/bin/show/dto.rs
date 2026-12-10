@@ -198,26 +198,25 @@ impl ShowRequestDto {
         let mut scope: Option<String> = None;
         let mut config_path: Option<String> = None;
 
-        let mut args = args.into_iter().skip(1); // Skip program name
+        let mut args = args.iter().skip(1); // Skip program name
 
         while let Some(arg) = args.next() {
             match arg.as_str() {
                 "--mode" => {
                     mode = Some(ShowMode::from_str(
-                        &args.next().ok_or("--mode requires a value")?,
+                        args.next().ok_or("--mode requires a value")?,
                     )?);
                 }
                 "--target" => {
                     target = Some(ShowTarget::from_str(
-                        &args.next().ok_or("--target requires a value")?,
+                        args.next().ok_or("--target requires a value")?,
                     )?);
                 }
                 "--view" => {
-                    view = ShowView::from_str(&args.next().ok_or("--view requires a value")?)?;
+                    view = ShowView::from_str(args.next().ok_or("--view requires a value")?)?;
                 }
                 "--format" => {
-                    format =
-                        ShowFormat::from_str(&args.next().ok_or("--format requires a value")?)?;
+                    format = ShowFormat::from_str(args.next().ok_or("--format requires a value")?)?;
                 }
                 "--scope" => {
                     scope = Some(args.next().ok_or("--scope requires a value")?.to_string());

@@ -27,95 +27,8 @@ pub struct ShowUseCaseResponseDto {
 }
 
 /// [@st-code-use-case-show-show-use-case] layer: abstract, type: Structure, name: ShowUseCase, links: [@st-manual-spec-cli-show-command, @st-manual-usecase-show-config-split]
+#[derive(Default)]
 pub struct ShowUseCase;
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn make_request(mode: &str, target: &str, scope: Option<&str>) -> ShowUseCaseRequestDto {
-        ShowUseCaseRequestDto {
-            mode: mode.to_string(),
-            target: target.to_string(),
-            scope: scope.map(|s| s.to_string()),
-            config_path: None,
-        }
-    }
-
-    #[test]
-    fn execute_succeeds_with_list_mode_and_all_target() {
-        let uc = ShowUseCase::new();
-        let result = uc.execute(make_request("list", "all", None));
-        assert!(result.is_ok());
-        let response = result.unwrap();
-        assert!(!response.code_annotations.is_empty());
-        assert!(!response.document_annotations.is_empty());
-        assert!(
-            response
-                .code_annotations
-                .iter()
-                .all(|a| a.source_file.starts_with("src/") && a.source_file.ends_with(".rs"))
-        );
-        assert!(response.document_annotations.iter().all(|a| {
-            a.source_file.starts_with("specify_manual/") && a.source_file.ends_with(".md")
-        }));
-        assert!(
-            !response.traces.is_empty(),
-            "expected at least one resolved trace between code and document annotations"
-        );
-        // Warnings collection should exist (may be empty or non-empty depending on scan)
-        let _ = response.warnings;
-    }
-
-    #[test]
-    fn execute_with_code_target_returns_only_rust_source_annotations() {
-        let uc = ShowUseCase::new();
-        let response = uc
-            .execute(make_request("list", "code", None))
-            .expect("code target scan should succeed");
-
-        assert!(!response.code_annotations.is_empty());
-        assert!(response.document_annotations.is_empty());
-        assert!(
-            !response.traces.is_empty(),
-            "expected cross-space traces to be resolved even when target is code"
-        );
-        assert!(
-            response.warnings.is_empty(),
-            "expected no false broken-link warnings when target is code, got: {:?}",
-            response.warnings
-        );
-        assert!(
-            response
-                .code_annotations
-                .iter()
-                .all(|a| a.source_file.starts_with("src/") && a.source_file.ends_with(".rs"))
-        );
-    }
-
-    #[test]
-    fn execute_with_document_target_returns_only_markdown_document_annotations() {
-        let uc = ShowUseCase::new();
-        let response = uc
-            .execute(make_request("list", "document", None))
-            .expect("document target scan should succeed");
-
-        assert!(response.code_annotations.is_empty());
-        assert!(!response.document_annotations.is_empty());
-        assert!(
-            !response.traces.is_empty(),
-            "expected cross-space traces to be resolved even when target is document"
-        );
-        assert!(
-            response.warnings.is_empty(),
-            "expected no warnings when target is document, got: {:?}",
-            response.warnings
-        );
-        assert!(response.document_annotations.iter().all(|a| {
-            a.source_file.starts_with("specify_manual/") && a.source_file.ends_with(".md")
-        }));
-    }
-}
 
 impl ShowUseCase {
     pub fn new() -> Self {
@@ -216,5 +129,93 @@ impl ShowUseCase {
             traces,
             warnings,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn make_request(mode: &str, target: &str, scope: Option<&str>) -> ShowUseCaseRequestDto {
+        ShowUseCaseRequestDto {
+            mode: mode.to_string(),
+            target: target.to_string(),
+            scope: scope.map(|s| s.to_string()),
+            config_path: None,
+        }
+    }
+
+    #[test]
+    fn execute_succeeds_with_list_mode_and_all_target() {
+        let uc = ShowUseCase::new();
+        let result = uc.execute(make_request("list", "all", None));
+        assert!(result.is_ok());
+        let response = result.unwrap();
+        assert!(!response.code_annotations.is_empty());
+        assert!(!response.document_annotations.is_empty());
+        assert!(
+            response
+                .code_annotations
+                .iter()
+                .all(|a| a.source_file.starts_with("src/") && a.source_file.ends_with(".rs"))
+        );
+        assert!(response.document_annotations.iter().all(|a| {
+            a.source_file.starts_with("specify_manual/") && a.source_file.ends_with(".md")
+        }));
+        assert!(
+            !response.traces.is_empty(),
+            "expected at least one resolved trace between code and document annotations"
+        );
+        // Warnings collection should exist (may be empty or non-empty depending on scan)
+        let _ = response.warnings;
+    }
+
+    #[test]
+    fn execute_with_code_target_returns_only_rust_source_annotations() {
+        let uc = ShowUseCase::new();
+        let response = uc
+            .execute(make_request("list", "code", None))
+            .expect("code target scan should succeed");
+
+        assert!(!response.code_annotations.is_empty());
+        assert!(response.document_annotations.is_empty());
+        assert!(
+            !response.traces.is_empty(),
+            "expected cross-space traces to be resolved even when target is code"
+        );
+        assert!(
+            response.warnings.is_empty(),
+            "expected no false broken-link warnings when target is code, got: {:?}",
+            response.warnings
+        );
+        assert!(
+            response
+                .code_annotations
+                .iter()
+                .all(|a| a.source_file.starts_with("src/") && a.source_file.ends_with(".rs"))
+        );
+    }
+
+    #[test]
+    fn execute_with_document_target_returns_only_markdown_document_annotations() {
+        let uc = ShowUseCase::new();
+        let response = uc
+            .execute(make_request("list", "document", None))
+            .expect("document target scan should succeed");
+
+        assert!(response.code_annotations.is_empty());
+        assert!(!response.document_annotations.is_empty());
+        assert!(
+            !response.traces.is_empty(),
+            "expected cross-space traces to be resolved even when target is document"
+        );
+        assert!(
+            response.warnings.is_empty(),
+            "expected no warnings when target is document, got: {:?}",
+            response.warnings
+        );
+        assert!(response.document_annotations.iter().all(|a| {
+            a.source_file.starts_with("specify_manual/") && a.source_file.ends_with(".md")
+        }));
     }
 }

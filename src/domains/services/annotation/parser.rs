@@ -52,7 +52,10 @@ fn parse_fence_marker(trimmed_line: &str) -> Option<(char, usize, &str)> {
 
 fn extract_annotation_candidate(line: &str) -> Option<&str> {
     let trimmed = line.trim_start();
-    let body = if let Some(rest) = trimmed.strip_prefix("///") {
+    let body = if let Some(rest) = trimmed
+        .strip_prefix("///")
+        .or_else(|| trimmed.strip_prefix("//!"))
+    {
         rest.trim_start()
     } else {
         trimmed
@@ -840,7 +843,11 @@ mod tests {
             "/// [@st-empty-links] layer: abstract, type: Structure, name: EmptyLinks, links: []\n"
         );
         let result = AnnotationParser::parse(content, "src/order.rs").unwrap();
-        assert!(result.warnings.is_empty(), "got warnings: {:?}", result.warnings);
+        assert!(
+            result.warnings.is_empty(),
+            "got warnings: {:?}",
+            result.warnings
+        );
         assert_eq!(result.annotations.len(), 3);
 
         assert_eq!(result.annotations[0].id, "st-reordered");
@@ -987,7 +994,11 @@ mod tests {
             "/// [@st-escaped] layer: implementation, type: DomainEntity, name: \"Quote \\\"Hero\\\"\", artifact: \"src/a, b/hero.rs\", status: Completed\n"
         );
         let result = AnnotationParser::parse(content, "src/quoted.rs").unwrap();
-        assert!(result.warnings.is_empty(), "got warnings: {:?}", result.warnings);
+        assert!(
+            result.warnings.is_empty(),
+            "got warnings: {:?}",
+            result.warnings
+        );
         assert_eq!(result.annotations.len(), 2);
 
         assert_eq!(result.annotations[0].name, "Auth, Session, and Tokens");
@@ -1034,7 +1045,11 @@ mod tests {
             "/// [@st-after-real-fence] layer: meta, type: Rule, name: AfterRealFence\n"
         );
         let result = AnnotationParser::parse(content, "docs/spec.md").unwrap();
-        assert!(result.warnings.is_empty(), "warnings: {:?}", result.warnings);
+        assert!(
+            result.warnings.is_empty(),
+            "warnings: {:?}",
+            result.warnings
+        );
         let ids: Vec<&str> = result.annotations.iter().map(|a| a.id.as_str()).collect();
         assert_eq!(ids, vec!["st-after-inline-span", "st-after-real-fence"]);
         assert_eq!(result.annotations[0].line, LineNumber::new(2));
@@ -1060,10 +1075,33 @@ mod tests {
             "/// [@st-after] layer: abstract, type: Structure, name: After\n"
         );
         let result = AnnotationParser::parse(content, "src/example.rs").unwrap();
-        assert!(result.warnings.is_empty(), "warnings: {:?}", result.warnings);
+        assert!(
+            result.warnings.is_empty(),
+            "warnings: {:?}",
+            result.warnings
+        );
         let ids: Vec<&str> = result.annotations.iter().map(|a| a.id.as_str()).collect();
         assert_eq!(ids, vec!["st-before", "st-after"]);
         assert_eq!(result.annotations[0].line, LineNumber::new(1));
         assert_eq!(result.annotations[1].line, LineNumber::new(14));
+    }
+
+    #[test]
+    fn test_parse_inner_doc_comment_annotation() {
+        let content = concat!(
+            "//! [@st-inner-mod] layer: implementation, type: Structure, name: InnerMod\n",
+            "    //! [@st-inner-indented] layer: abstract, type: Structure, name: InnerIndented\n"
+        );
+        let result = AnnotationParser::parse(content, "src/lib.rs").unwrap();
+        assert!(
+            result.warnings.is_empty(),
+            "warnings: {:?}",
+            result.warnings
+        );
+        assert_eq!(result.annotations.len(), 2);
+        assert_eq!(result.annotations[0].id, "st-inner-mod");
+        assert_eq!(result.annotations[0].line, LineNumber::new(1));
+        assert_eq!(result.annotations[1].id, "st-inner-indented");
+        assert_eq!(result.annotations[1].line, LineNumber::new(2));
     }
 }
