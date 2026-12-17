@@ -31,14 +31,14 @@ These rules apply to every task in this repository. Keep this file concise; put 
 - **Never weaken tests**: Do not weaken, skip, or delete an existing test to make a change pass unless an agreed specification change requires it.
 - **Testability**: If code is hard to test, consider extracting small pure functions (discuss first if it changes structure).
 - **Required local checks**:
-  - Rust changes: run `cargo test`, `cargo fmt --check`, and `cargo clippy --all-targets`. Do not introduce **new** formatting diffs or clippy warnings in modified files; do not reformat or fix unrelated pre-existing files in the same PR.
+  - Rust changes: run `cargo test`, `cargo fmt --check`, and `cargo clippy --all-targets`. Do not introduce **new** formatting diffs or clippy warnings in modified files; do not reformat or fix unrelated pre-existing files in the same PR. If `cargo fmt --check` fails **only** due to pre-existing baseline diffs in unrelated files, you may proceed after verifying your changes add none and reporting the failed command and output.
   - Contract/schema changes (`contracts/manifest.schema.json`, `specs/001-spec-impl-annotations/examples/**`): run `python -m pytest tests/contracts -q`.
 - **Report only executed checks**: Never claim a test or check passed unless you actually ran it. Always report exact commands, results, and any skipped checks with reasons.
 
 ## 5. Pull Requests & Human-in-the-Loop Merge
 
 - **English PR on first push**: On the first push of a working branch, open a GitHub Pull Request with a clear English title and thorough English description using `.github/pull_request_template.md`.
-- **Tests before CodeRabbit**: Verify all relevant local checks and GitHub Actions checks pass **before** requesting a CodeRabbit review (`@coderabbitai review` on the PR).
+- **Tests before CodeRabbit**: Verify all relevant local checks and GitHub Actions checks pass **before** requesting a CodeRabbit review (`@coderabbitai review` on the PR) — allowing only the documented baseline `cargo fmt --check` exception above once verified and reported.
 - **Single source of truth for review rules**: Keep `.coderabbit.yaml` as the single source of truth for what CodeRabbit checks; do not modify it in unrelated PRs.
 - **Never merge**: **Do not merge any PR** (`gh pr merge` and API merges are forbidden). A human must review and merge every PR.
 - **Step-by-step workflow**: Follow [`.agents/skills/pr-workflow/SKILL.md`](.agents/skills/pr-workflow/SKILL.md) for the full procedure from branch creation through CI checks, CodeRabbit triage, and handoff.

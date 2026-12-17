@@ -43,5 +43,5 @@
 - [ ] Scope is focused on a single goal (no unrelated refactoring, formatting, or submodule changes).
 - [ ] Tests cover happy paths, edge/boundary cases, error paths, and regressions where applicable.
 - [ ] Specifications and documentation are updated if behavior or contracts changed.
-- [ ] All relevant local checks and CI checks pass before requesting `@coderabbitai review`.
+- [ ] All relevant local checks and CI checks pass before requesting `@coderabbitai review` (or `cargo fmt --check` failed only due to pre-existing baseline diffs in unrelated files, verified and reported above).
 - [ ] CodeRabbit review feedback has been addressed (or declined/deferred with explanation).

@@ -44,7 +44,7 @@ Follow this runbook for every change that goes through a GitHub Pull Request in 
      cargo fmt --check
      cargo clippy --all-targets
      ```
-     *Note*: `main` currently has pre-existing formatting diffs and clippy warnings in some files, and CI does not yet run Rust tests (only `manifest-schema.yml` and `pages.yml`). Ensure **no new** formatting diffs or warnings are introduced in files you modified, and do not touch unrelated files.
+     *Note*: `main` currently has pre-existing formatting diffs and clippy warnings in some files, and CI does not yet run Rust tests (only `manifest-schema.yml` and `pages.yml`). Ensure **no new** formatting diffs or warnings are introduced in files you modified, and do not touch unrelated files. If `cargo fmt --check` exits non-zero **only** because of pre-existing baseline diffs in unrelated files, inspect its output to verify your modified files have no formatting diffs, record the failed command and affected unrelated files in the PR, and proceed without reformatting them.
    - **Contract/schema changes** (`contracts/manifest.schema.json`, `specs/001-spec-impl-annotations/examples/**`):
      ```bash
      python -m pytest tests/contracts -q
@@ -67,7 +67,7 @@ Follow this runbook for every change that goes through a GitHub Pull Request in 
    git push -u origin <head-branch>
    ```
 4. Immediately create a PR on GitHub targeting `<target-branch>` with an **English** title and a thorough **English** description using `.github/pull_request_template.md`:
-   - If local tests or CI are not yet verified green at the time of the first push, open the PR as a **Draft** (`--draft`) and mark it ready after checks pass.
+   - If local tests or CI are not yet verified green at the time of the first push, open the PR as a **Draft** (`--draft`) and mark it ready once checks pass (per the Step 2 baseline `cargo fmt --check` rule).
    - Fill in every section carefully: `Summary`, `Motivation`, `Changes`, `Spec Traceability`, `Testing` (exact commands and results), `Risks / Breaking Changes`, `Review Focus`, `Follow-ups`, and `Checklist`.
    ```bash
    gh pr create \
@@ -85,16 +85,16 @@ Follow this runbook for every change that goes through a GitHub Pull Request in 
    gh pr checks <pr-number> --watch
    ```
    (If a PR touches only paths with no triggered workflows, `gh pr checks` may report no checks; note that explicitly.)
-2. If any local test or CI check fails:
+2. If any local test or CI check fails (other than `cargo fmt --check` failing **only** on pre-existing baseline diffs in unrelated files, verified and reported per Step 2):
    - Fix the root cause (never weaken tests unless the spec changed).
    - Re-run affected local checks.
    - Add a **new commit** and push.
-   - Repeat until all relevant local checks and CI checks are green.
+   - Repeat until all relevant local checks and CI checks are green (with only that verified, reported baseline `cargo fmt --check` exception allowed).
 3. Update the PR description (`gh pr edit <pr-number>`) if fixes changed behavior, scope, or test evidence.
 
 ## Step 5: CodeRabbit Review Loop (GitHub PR)
 
-Only run this step **after** all relevant local tests and CI checks pass.
+Only run this step **after** all relevant local tests and CI checks pass (allowing only the verified, reported baseline `cargo fmt --check` exception for unrelated files per Step 2).
 
 1. If the PR is a draft, mark it ready for review:
    ```bash
@@ -118,7 +118,7 @@ Only run this step **after** all relevant local tests and CI checks pass.
    - **Decline / Defer**: False positive, intentional design, or out-of-scope improvement. Reply concisely in **English** explaining the reasoning (and add valid out-of-scope items to the PR's `Follow-ups` section).
 6. When code/docs changes are made:
    - Commit with a **new commit** (never `amend` or `rebase` during review).
-   - Push to `<head-branch>` and verify local checks + CI pass again.
+   - Push to `<head-branch>` and verify local checks + CI pass again (applying the same verified, reported baseline `cargo fmt --check` exception per Step 2).
    - Reply briefly in English to addressed review threads (referencing the fix/commit SHA).
    - Request re-review: `gh pr comment <pr-number> --body "@coderabbitai review"`.
 7. **Exit criteria & safety cap**:
@@ -130,7 +130,7 @@ Only run this step **after** all relevant local tests and CI checks pass.
 
 1. Ensure the PR description matches the final state (especially `Testing`, `Review Focus`, and `Follow-ups`).
 2. Confirm the Definition of Done:
-   - Relevant local checks and CI checks pass (exact commands/results recorded).
+   - Relevant local checks and CI checks pass (exact commands/results recorded; baseline `cargo fmt --check` failures in unrelated files are acceptable only when verified that modified files add no formatting diffs and the failed command is reported).
    - CodeRabbit reviewed the verified commit and no actionable findings remain unaddressed.
    - PR title and description are accurate and in English.
    - No unrelated files, secrets, or submodule changes are included.
