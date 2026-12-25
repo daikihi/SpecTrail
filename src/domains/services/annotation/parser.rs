@@ -63,7 +63,11 @@ fn strip_comment_prefix<'a>(trimmed_line: &'a str, sorted_prefixes: &[&str]) -> 
 }
 
 fn extract_annotation_candidate<'a>(line: &'a str, sorted_prefixes: &[&str]) -> Option<&'a str> {
-    let body = strip_comment_prefix(line.trim_start(), sorted_prefixes);
+    let trimmed = line.trim_start();
+    if trimmed.starts_with("[@") {
+        return Some(trimmed);
+    }
+    let body = strip_comment_prefix(trimmed, sorted_prefixes);
     body.starts_with("[@").then_some(body)
 }
 
@@ -667,7 +671,7 @@ impl AnnotationParser {
         let mut active_fence: Option<(char, usize)> = None;
         let ext = normalize_extension(extension_from_path(source_file));
         let track_rust_literals = ext == "rs";
-        let track_markdown_fences = matches!(ext.as_str(), "md" | "markdown");
+        let track_markdown_fences = matches!(ext.as_str(), "md" | "markdown" | "mdx");
         let mut rust_state = RustLexState::Normal;
 
         for (idx, raw_line) in content.lines().enumerate() {
@@ -1178,6 +1182,20 @@ mod tests {
         assert!(md_res.warnings.is_empty());
         let md_ids: Vec<&str> = md_res.annotations.iter().map(|a| a.id.as_str()).collect();
         assert_eq!(md_ids, vec!["st-md-ok"]);
+
+        let mdx_res = AnnotationParser::parse(md, "docs/guide.mdx").unwrap();
+        assert!(mdx_res.warnings.is_empty());
+        let mdx_ids: Vec<&str> = mdx_res.annotations.iter().map(|a| a.id.as_str()).collect();
+        assert_eq!(mdx_ids, vec!["st-md-ok"]);
+
+        let adoc = concat!(
+            "// [@st-adoc-double] layer: abstract, type: Structure, name: AdocDouble\n",
+            "/// [@st-adoc-triple] layer: abstract, type: Structure, name: AdocTriple\n"
+        );
+        let adoc_res = AnnotationParser::parse(adoc, "docs/spec.adoc").unwrap();
+        assert!(adoc_res.warnings.is_empty());
+        let adoc_ids: Vec<&str> = adoc_res.annotations.iter().map(|a| a.id.as_str()).collect();
+        assert_eq!(adoc_ids, vec!["st-adoc-double", "st-adoc-triple"]);
     }
 
     #[test]
@@ -1206,5 +1224,16 @@ mod tests {
             .map(|a| a.id.as_str())
             .collect();
         assert_eq!(bare_ids, vec!["st-bare"]);
+
+        // Prefixes overlapping the bare "[@" marker must still recognize bare annotations
+        let overlapping = AnnotationParser::parse_with_comment_prefixes(
+            "[@st-bare] layer: meta, type: Rule, name: Bare\n",
+            "docs/spec.md",
+            &["[", "[@"],
+        )
+        .unwrap();
+        assert!(overlapping.warnings.is_empty());
+        assert_eq!(overlapping.annotations.len(), 1);
+        assert_eq!(overlapping.annotations[0].id, "st-bare");
     }
 }

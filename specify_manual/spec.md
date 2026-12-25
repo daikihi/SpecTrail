@@ -271,8 +271,8 @@ When scanning a file, SpecTrail determines which leading comment prefixes to str
    - `hs`: `["-- |", "-- ^", "--"]`
    - `erl`, `hrl`: `["%%%", "%%", "%"]`
    - `clj`, `cljs`, `cljc`, `el`, `lisp`: `[";;;", ";;", ";"]`
-   - `md`, `markdown`: `["///"]`
-   - `adoc`, `asciidoc`: `["//"]`
+   - `md`, `markdown`, `mdx`: `["///"]`
+   - `adoc`, `asciidoc`: `["///", "//"]`
    - `rst`: `[".."]`
    - Unknown extensions (fallback): `["///", "//!"]`
 

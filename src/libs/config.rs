@@ -33,8 +33,8 @@ pub fn default_comment_prefixes_for_extension(extension: &str) -> &'static [&'st
         "hs" => &["-- |", "-- ^", "--"],
         "erl" | "hrl" => &["%%%", "%%", "%"],
         "clj" | "cljs" | "cljc" | "el" | "lisp" => &[";;;", ";;", ";"],
-        "md" | "markdown" => &["///"],
-        "adoc" | "asciidoc" => &["//"],
+        "md" | "markdown" | "mdx" => &["///"],
+        "adoc" | "asciidoc" => &["///", "//"],
         "rst" => &[".."],
         _ => &["///", "//!"],
     }
@@ -507,7 +507,11 @@ ignored_prefixes = ["mock_", ""]
             &[";;;", ";;", ";"]
         );
         assert_eq!(default_comment_prefixes_for_extension(".md"), &["///"]);
-        assert_eq!(default_comment_prefixes_for_extension(".adoc"), &["//"]);
+        assert_eq!(default_comment_prefixes_for_extension(".mdx"), &["///"]);
+        assert_eq!(
+            default_comment_prefixes_for_extension(".adoc"),
+            &["///", "//"]
+        );
         assert_eq!(default_comment_prefixes_for_extension(".rst"), &[".."]);
         assert_eq!(
             default_comment_prefixes_for_extension(".unknown_ext"),
