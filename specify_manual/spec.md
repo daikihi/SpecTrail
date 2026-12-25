@@ -218,7 +218,7 @@ Describes technical realization.
 - **Links**: Links to `SpecDetailAnnotation` or `AbstractAnnotation`.
 - **Syntax example**: `/// [@_fixture_impl-example] layer: implementation, type: DomainEntity, name: Example, links: [@_fixture_detail-example], status: Completed, artifact: src/example.rs`
 
-### 4.3 Scanner Configuration and Ignore Rules
+### 4.3 Scanner Configuration, Ignore Rules, and Comment Prefixes
 
 SpecTrail supports ignoring specific annotations during scanning (e.g. mock or test fixtures).
 Annotations whose ID begins with an ignored prefix are excluded from domain models and broken link validation.
@@ -226,13 +226,61 @@ Annotations whose ID begins with an ignored prefix are excluded from domain mode
 - **Built-in Defaults**: `["_fixture_"]` (e.g. `@_fixture_foo` is always ignored)
 - **Configuration** (`config.toml`):
   ```toml
+  [source]
+  head = "src/"
+  extension = ".rs"
+  # Optional: overrides [scanner.comment_prefixes] and built-in defaults for source files
+  # comment_prefixes = ["///", "//!"]
+
+  [document]
+  head = "specify_manual/"
+  extension = ".md"
+  # Optional: overrides [scanner.comment_prefixes] and built-in defaults for document files
+  # comment_prefixes = ["///"]
+
   [scanner]
   # Additional prefixes to ignore alongside the built-in "_fixture_"
   ignored_prefixes = [
       "mock_",
       "dummy_",
   ]
+
+  # Optional: per-extension comment prefix overrides (keys are normalized: leading '.' removed, lowercased)
+  # [scanner.comment_prefixes]
+  # rs = ["///", "//!"]
+  # py = ["#"]
+  # scala = ["///", "//"]
   ```
+
+#### Comment Prefix Resolution
+
+When scanning a file, SpecTrail determines which leading comment prefixes to strip before matching `[@<id>]` using the following priority order (highest first):
+
+1. Space-level override: `[source].comment_prefixes` (for code files) or `[document].comment_prefixes` (for document files), when specified.
+2. Extension-level override: `[scanner.comment_prefixes]` entry matching the file's normalized extension (leading `.` stripped, ASCII lowercase).
+3. Built-in extension default:
+   - `rs`, `zig`: `["///", "//!"]`
+   - `c`, `h`, `cpp`, `cc`, `cxx`, `hpp`, `hh`, `hxx`: `["///", "//!", "//"]`
+   - `cs`, `fs`, `fsx`, `fsi`, `swift`, `dart`: `["///"]`
+   - `scala`, `sc`, `java`, `kt`, `kts`, `groovy`, `js`, `jsx`, `mjs`, `cjs`, `ts`, `tsx`, `mts`, `cts`, `go`: `["///", "//"]`
+   - `php`: `["///", "//", "#"]`
+   - `py`, `pyi`, `rb`, `sh`, `bash`, `zsh`, `yml`, `yaml`, `toml`, `ex`, `exs`, `pl`, `pm`: `["#"]`
+   - `r`: `["#'", "#"]`
+   - `lua`: `["---", "--"]`
+   - `sql`: `["--"]`
+   - `hs`: `["-- |", "-- ^", "--"]`
+   - `erl`, `hrl`: `["%%%", "%%", "%"]`
+   - `clj`, `cljs`, `cljc`, `el`, `lisp`: `[";;;", ";;", ";"]`
+   - `md`, `markdown`: `["///"]`
+   - `adoc`, `asciidoc`: `["//"]`
+   - `rst`: `[".."]`
+   - Unknown extensions (fallback): `["///", "//!"]`
+
+Additional rules:
+- Prefixes are matched longest-first so shorter prefixes (e.g. `//`) do not shadow longer ones (e.g. `///`).
+- Bare lines starting directly with `[@` (without a comment prefix) remain supported for backward compatibility.
+- Setting `comment_prefixes = []` explicitly disables comment prefix stripping for that scope (matching bare `[@...]` lines only) rather than falling back.
+- Empty or whitespace-only prefix values, empty/whitespace extension keys, and duplicate extension keys after normalization (e.g. `rs` and `.RS`) are rejected when loading `config.toml`.
 
 ### 4.4 Container Structures
 

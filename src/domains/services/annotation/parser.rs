@@ -1,5 +1,8 @@
 /// [@st-code-domain-services-annotation-parser-file] layer: abstract, type: File, name: parser.rs
 /// This file provides the parser for extracting raw annotations from source text.
+use crate::config::{
+    default_comment_prefixes_for_extension, extension_from_path, normalize_extension,
+};
 use crate::domains::models::line_number::LineNumber;
 use crate::domains::services::annotation::raw_annotation::RawAnnotation;
 
@@ -50,18 +53,18 @@ fn parse_fence_marker(trimmed_line: &str) -> Option<(char, usize, &str)> {
     }
 }
 
-fn extract_annotation_candidate(line: &str) -> Option<&str> {
-    let trimmed = line.trim_start();
-    let body = if let Some(rest) = trimmed.strip_prefix("///") {
-        rest.trim_start()
-    } else {
-        trimmed
-    };
-    if body.starts_with("[@") {
-        Some(body)
-    } else {
-        None
+fn strip_comment_prefix<'a>(trimmed_line: &'a str, sorted_prefixes: &[&str]) -> &'a str {
+    for prefix in sorted_prefixes {
+        if let Some(rest) = trimmed_line.strip_prefix(prefix) {
+            return rest.trim_start();
+        }
     }
+    trimmed_line
+}
+
+fn extract_annotation_candidate<'a>(line: &'a str, sorted_prefixes: &[&str]) -> Option<&'a str> {
+    let body = strip_comment_prefix(line.trim_start(), sorted_prefixes);
+    body.starts_with("[@").then_some(body)
 }
 
 fn split_fields(input: &str) -> Result<Vec<&str>, &'static str> {
@@ -631,16 +634,40 @@ fn advance_rust_lex_state(line: &str, mut state: RustLexState) -> RustLexState {
 }
 
 impl AnnotationParser {
-    /* Parses all annotations from the given content string.
+    /* Parses all annotations from the given content string using the built-in default
+     * comment prefixes for `source_file`'s extension.
      *
-     * Scans line-by-line, skips Markdown fenced code blocks, Rust multiline string literals,
-     * and non-annotation lines (such as inline code examples or single-line string literals),
-     * parses key-value fields in any order, and collects ParseWarnings for malformed annotation lines. */
+     * Scans line-by-line, skips Markdown fenced code blocks (for Markdown files), Rust multiline
+     * string literals / block comments (for `.rs` files), and non-annotation lines, parses
+     * key-value fields in any order, and collects ParseWarnings for malformed annotation lines. */
     pub fn parse(content: &str, source_file: &str) -> Result<ParseResult, ParseError> {
+        let default_prefixes =
+            default_comment_prefixes_for_extension(extension_from_path(source_file));
+        Self::parse_with_comment_prefixes(content, source_file, default_prefixes)
+    }
+
+    /* Parses all annotations from the given content string using explicit comment prefixes.
+     *
+     * Prefixes are matched longest-first before checking for an annotation tag (`[@...]`).
+     * Bare lines starting directly with `[@` are always recognized for backward compatibility. */
+    pub fn parse_with_comment_prefixes<S: AsRef<str>>(
+        content: &str,
+        source_file: &str,
+        comment_prefixes: &[S],
+    ) -> Result<ParseResult, ParseError> {
+        let mut sorted_prefixes: Vec<&str> = comment_prefixes
+            .iter()
+            .map(AsRef::as_ref)
+            .filter(|p| !p.trim().is_empty())
+            .collect();
+        sorted_prefixes.sort_by_key(|b| std::cmp::Reverse(b.len()));
+
         let mut annotations = Vec::new();
         let mut warnings = Vec::new();
         let mut active_fence: Option<(char, usize)> = None;
-        let track_rust_literals = source_file.ends_with(".rs");
+        let ext = normalize_extension(extension_from_path(source_file));
+        let track_rust_literals = ext == "rs";
+        let track_markdown_fences = matches!(ext.as_str(), "md" | "markdown");
         let mut rust_state = RustLexState::Normal;
 
         for (idx, raw_line) in content.lines().enumerate() {
@@ -653,7 +680,7 @@ impl AnnotationParser {
                 if !started_in_normal {
                     continue;
                 }
-            } else {
+            } else if track_markdown_fences {
                 if let Some((fence_char, fence_len)) = active_fence {
                     if let Some((ch, count, rest)) = parse_fence_marker(trimmed)
                         && ch == fence_char
@@ -673,7 +700,7 @@ impl AnnotationParser {
                 }
             }
 
-            let Some(candidate) = extract_annotation_candidate(line_text) else {
+            let Some(candidate) = extract_annotation_candidate(line_text, &sorted_prefixes) else {
                 continue;
             };
 
@@ -1065,5 +1092,119 @@ mod tests {
         assert_eq!(ids, vec!["st-before", "st-after"]);
         assert_eq!(result.annotations[0].line, LineNumber::new(1));
         assert_eq!(result.annotations[1].line, LineNumber::new(14));
+    }
+
+    #[test]
+    fn test_parses_rust_inner_doc_comments_and_ignores_non_doc_prefixes() {
+        let content = concat!(
+            "//! [@st-inner] layer: abstract, type: File, name: InnerDoc\n",
+            "    //! [@st-indented-inner] name: \"Quoted, Inner\", type: Structure, layer: implementation\n",
+            "//! [@st-bad-inner] layer: abstract\n",
+            "// [@st-regular-comment] layer: abstract, type: Structure, name: RegularComment\n",
+            "//// [@st-four-slashes] layer: abstract, type: Structure, name: FourSlashes\n",
+            "///! [@st-mixed-prefix] layer: abstract, type: Structure, name: MixedPrefix\n",
+            "//! Prose mentioning [@st-prose-inner] layer: abstract, type: Structure, name: Prose\n",
+            "let raw = r#\"\n",
+            "//! [@st-inner-in-raw] layer: abstract, type: Structure, name: InRaw\n",
+            "\"#;\n",
+            "/*\n",
+            "//! [@st-inner-in-block] layer: abstract, type: Structure, name: InBlock\n",
+            "*/\n"
+        );
+        let result = AnnotationParser::parse(content, "src/lib.rs").unwrap();
+        let ids: Vec<&str> = result.annotations.iter().map(|a| a.id.as_str()).collect();
+        assert_eq!(ids, vec!["st-inner", "st-indented-inner"]);
+        assert_eq!(result.annotations[0].line, LineNumber::new(1));
+        assert_eq!(result.annotations[1].line, LineNumber::new(2));
+        assert_eq!(result.annotations[1].name, "Quoted, Inner");
+        assert_eq!(result.warnings.len(), 1);
+        assert_eq!(result.warnings[0].line, LineNumber::new(3));
+        assert!(
+            result.warnings[0]
+                .message
+                .contains("Missing required field(s) [type, name]")
+        );
+    }
+
+    #[test]
+    fn test_parses_multilanguage_builtin_comment_prefixes() {
+        let py = concat!(
+            "# [@st-py] layer: implementation, type: DomainEntity, name: PythonEntity\n",
+            "\"\"\"\n",
+            "```python\n",
+            "\"\"\"\n",
+            "# [@st-py-after-backticks] layer: abstract, type: Structure, name: AfterBackticks\n"
+        );
+        let py_res = AnnotationParser::parse(py, "scripts/job.py").unwrap();
+        assert!(
+            py_res.warnings.is_empty(),
+            "warnings: {:?}",
+            py_res.warnings
+        );
+        let py_ids: Vec<&str> = py_res.annotations.iter().map(|a| a.id.as_str()).collect();
+        assert_eq!(py_ids, vec!["st-py", "st-py-after-backticks"]);
+
+        let scala = concat!(
+            "// [@st-scala-line] layer: implementation, type: DomainEntity, name: ScalaLine\n",
+            "/// [@st-scala-triple] layer: abstract, type: Structure, name: ScalaTriple\n"
+        );
+        let scala_res = AnnotationParser::parse(scala, "src/User.scala").unwrap();
+        assert!(scala_res.warnings.is_empty());
+        let scala_ids: Vec<&str> = scala_res
+            .annotations
+            .iter()
+            .map(|a| a.id.as_str())
+            .collect();
+        assert_eq!(scala_ids, vec!["st-scala-line", "st-scala-triple"]);
+
+        let hs = concat!(
+            "-- | [@st-hs-haddock] layer: abstract, type: Structure, name: Haddock\n",
+            "-- ^ [@st-hs-arg] layer: spec-detail, type: Func, name: ArgDoc\n",
+            "-- [@st-hs-line] layer: implementation, type: Structure, name: LineDoc\n"
+        );
+        let hs_res = AnnotationParser::parse(hs, "src/Main.hs").unwrap();
+        assert!(hs_res.warnings.is_empty());
+        let hs_ids: Vec<&str> = hs_res.annotations.iter().map(|a| a.id.as_str()).collect();
+        assert_eq!(hs_ids, vec!["st-hs-haddock", "st-hs-arg", "st-hs-line"]);
+
+        let md = concat!(
+            "# [@st-heading] layer: meta, type: Philosophy, name: NotAnAnnotation\n",
+            "/// [@st-md-ok] layer: meta, type: Philosophy, name: ValidMarkdown\n",
+            "```rust\n",
+            "//! [@st-md-fenced-inner] layer: abstract, type: Structure, name: FencedInner\n",
+            "```\n"
+        );
+        let md_res = AnnotationParser::parse(md, "docs/spec.md").unwrap();
+        assert!(md_res.warnings.is_empty());
+        let md_ids: Vec<&str> = md_res.annotations.iter().map(|a| a.id.as_str()).collect();
+        assert_eq!(md_ids, vec!["st-md-ok"]);
+    }
+
+    #[test]
+    fn test_custom_comment_prefixes_longest_match_and_empty_list() {
+        let content = concat!(
+            "/// [@st-triple] layer: abstract, type: Structure, name: Triple\n",
+            "// [@st-double] layer: abstract, type: Structure, name: Double\n",
+            "[@st-bare] layer: meta, type: Rule, name: Bare\n"
+        );
+        // Unsorted prefixes: "//" listed before "///" must still match "///" first
+        let longest =
+            AnnotationParser::parse_with_comment_prefixes(content, "src/app.ts", &["//", "///"]);
+        let longest = longest.unwrap();
+        assert!(longest.warnings.is_empty());
+        let ids: Vec<&str> = longest.annotations.iter().map(|a| a.id.as_str()).collect();
+        assert_eq!(ids, vec!["st-triple", "st-double", "st-bare"]);
+
+        // Explicit empty prefixes: only bare [@...] lines are recognized
+        let bare_only =
+            AnnotationParser::parse_with_comment_prefixes::<&str>(content, "src/app.ts", &[])
+                .unwrap();
+        assert!(bare_only.warnings.is_empty());
+        let bare_ids: Vec<&str> = bare_only
+            .annotations
+            .iter()
+            .map(|a| a.id.as_str())
+            .collect();
+        assert_eq!(bare_ids, vec!["st-bare"]);
     }
 }
