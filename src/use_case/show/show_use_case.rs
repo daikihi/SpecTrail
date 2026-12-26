@@ -3,7 +3,7 @@ use crate::config::SpecTrailConfig;
 use crate::domains::models::annotation::code_annotation::CodeAnnotation;
 use crate::domains::models::annotation::document_annotation::DocumentAnnotation;
 use crate::domains::models::trace::Trace;
-use crate::domains::services::annotation::scanner::{AnnotationScanner, ScanWarning};
+use crate::domains::services::annotation::scanner::{AnnotationScanner, ScanOptions, ScanWarning};
 use crate::domains::services::annotation::trace_resolver::TraceResolver;
 use std::path::Path;
 
@@ -166,13 +166,13 @@ impl ShowUseCase {
             .unwrap_or_else(|| String::from("src/config/default.toml"));
         let config = SpecTrailConfig::from_file(config_path)?;
 
-        let ignored_prefixes = config.scanner.effective_ignored_prefixes();
-        let scan_result = AnnotationScanner::scan_with_ignored_prefixes(
+        let scan_options = ScanOptions::from_config(&config);
+        let scan_result = AnnotationScanner::scan_with_options(
             Path::new(&config.source.head),
             &config.source.extension,
             Path::new(&config.document.head),
             &config.document.extension,
-            &ignored_prefixes,
+            &scan_options,
         )?;
 
         let traces = TraceResolver::resolve(
